@@ -4,6 +4,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { SafetySheet } from "@/components/safety-sheet";
 import type { DeckCard } from "@/lib/deck";
 import { moreCards, swipeAction } from "./actions";
 
@@ -17,6 +18,7 @@ const ic = (d: string, cls = "size-7") => (
 );
 const HEART = "M12 20s-8-4.8-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6.2-8 11-8 11z";
 const CROSS = "M6 6l12 12M18 6L6 18";
+const FLAG = "M5 21V4h12l-2 4 2 4H5";
 const SWIPE_AT = 90;
 const STALE_MS = 90_000; // signed URLs last 120s; refresh cards older than this
 
@@ -35,6 +37,7 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
   const [loading, startLoading] = useTransition();
   const [, startSwipe] = useTransition();
   const [exhausted, setExhausted] = useState(initial.length === 0);
+  const [reporting, setReporting] = useState<DeckCard | null>(null);
 
   const top = cards[0];
 
@@ -107,6 +110,9 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
             <button type="button" aria-label={`Like ${top.nickname}`} onClick={() => decide(true)} className="btn-main size-[74px] rounded-full p-0">
               {ic(HEART)}
             </button>
+            <button type="button" aria-label={`Report ${top.nickname}`} onClick={() => setReporting(top)} className="btn size-[60px] rounded-full p-0">
+              {ic(FLAG)}
+            </button>
           </div>
         </>
       ) : loading ? (
@@ -117,6 +123,19 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
           <p>Try another college, or check back later. People you passed come back after 30 days.</p>
         </div>
       ) : null}
+
+      {reporting && (
+        <SafetySheet
+          targetId={reporting.id}
+          name={reporting.nickname}
+          startOnReport
+          onClose={() => setReporting(null)}
+          onDone={(message) => {
+            setCards((prev) => prev.filter((c) => c.id !== reporting.id));
+            setToast(message);
+          }}
+        />
+      )}
 
       {match && (
         <div className="fixed inset-0 z-20 flex flex-col justify-end bg-[rgb(8_3_16/0.65)] backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="match-h">

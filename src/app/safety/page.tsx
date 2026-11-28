@@ -1,30 +1,28 @@
-import Link from "next/link";
 import { Dock } from "@/components/dock";
 import { Header, Main } from "@/components/ui";
 import { requireAccount } from "@/lib/account";
+import { userClient } from "@/lib/supabase/server";
+import { SafetyPanel } from "./panel";
 
 export default async function SafetyPage() {
   await requireAccount("member");
+  const supabase = await userClient();
+  const [{ data: profile }, { data: grievances }, { data: role }] = await Promise.all([
+    supabase.from("profiles").select("paused, hide_own_college").maybeSingle<{ paused: boolean; hide_own_college: boolean }>(),
+    supabase.rpc("my_grievances"),
+    supabase.rpc("my_staff_role"),
+  ]);
   return (
     <>
       <Header />
       <Main>
         <h2 className="text-[28px]">Your privacy</h2>
-        <div className="box">
-          <h3 className="text-lg">What we collect</h3>
-          <p>
-            College email and date of birth to verify you. Your profile, to match you. Reports, to keep people safe. No
-            contacts, no exact location, no ads.
-          </p>
-          <p className="text-[13px] text-mute">Reports and legally required records may be kept longer than chats.</p>
-        </div>
-        <div className="box">
-          <h3 className="text-lg">Complaints</h3>
-          <Link className="underline" href="/legal/grievance">
-            Grievance officer
-          </Link>
-        </div>
-        <p className="text-[13px] text-mute">Pause, hide from your college, export and delete arrive in the safety phase.</p>
+        <SafetyPanel
+          paused={profile?.paused ?? false}
+          hideOwnCollege={profile?.hide_own_college ?? false}
+          grievances={(grievances ?? []) as { ticket: string; category: string; status: string; resolve_due: string; outcome: string | null }[]}
+          isStaff={Boolean(role)}
+        />
       </Main>
       <Dock current="/safety" />
     </>

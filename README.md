@@ -13,7 +13,7 @@ legal drafts arrive in the hardening phase; this covers what exists so far.
 | 3. Swiping: deck, college filter, likes and passes, matches, woman-first 24h | done |
 | 4. Chat: realtime text, voice notes, 24h and view-once, cleanup, deterrents | done |
 | 5. Voice calls (LiveKit, audio only, never recorded) | done |
-| 6. Safety and admin | next |
+| 6. Safety and admin: block, report, feedback, pause, hide, export, delete, grievances, admin | done |
 | 7. Swiping, chat, voice, safety and admin, hardening | to do |
 
 ## Run locally
@@ -128,6 +128,33 @@ Migrations are run by hand. Read each one first.
 - Call metadata (who, when, outcome) is deleted after 30 days. No audio exists.
 - **Check before launch:** which region LiveKit Cloud processes calls in (a
   cross-border transfer under the DPDP Act), or self-host in Mumbai.
+
+## Safety, complaints and admin
+
+- **Users:** block (ends the match and any call), unmatch, report (also blocks;
+  the reported person isn't told who), pause, hide from own college, feedback,
+  complaints with a ticket and tracking code, data export
+  (`/api/me/export`, JSON) and account deletion (type DELETE).
+- **Evidence:** a report freezes the reported profile and the remaining
+  conversation (including unopened view-once content) and copies their photos
+  and voice notes into the private `evidence` bucket. It survives chat expiry
+  and account deletion, then is deleted on the retention schedule.
+- **Intimate-image reports** go to a 2-hour urgent queue and hide the reported
+  profile until a moderator reviews. Government/court orders are logged by
+  staff with a 3-hour clock from receipt. Deadlines live in `private.deadlines`.
+- **Grievance officer page** (`/legal/grievance`) works signed out: complaint
+  form, status check by ticket + code. Officer details come from
+  `GRIEVANCE_OFFICER_*` env vars.
+- **Admin console** (`/admin`): combined queue with countdowns, report
+  evidence, decisions, bans (account locked, email hash blocked, auth user
+  banned, calls cut), grievances, order logging, feedback, audit log (admins
+  only). Every function needs a staff role **and** a two-factor (TOTP) session;
+  viewing evidence is itself audited.
+- **Granting staff** is done only in SQL by the project owner:
+  `insert into private.staff (user_id, role) values ('<uuid>', 'admin');`
+  Roles: `admin`, `moderator`, `grievance_officer`.
+- Turn on **MFA (TOTP)** in Supabase Authentication settings for staff.
+- Retention: see [docs/RETENTION.md](docs/RETENTION.md).
 
 ## Photos
 

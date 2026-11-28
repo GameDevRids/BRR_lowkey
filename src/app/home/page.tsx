@@ -9,9 +9,10 @@ import { Deck } from "./deck";
 export default async function HomePage() {
   await requireAccount("member");
   const supabase = await userClient();
-  const [{ data: colleges }, cards] = await Promise.all([
+  const [{ data: colleges }, cards, { data: me }] = await Promise.all([
     supabase.from("colleges").select("id, short_name").order("id"),
     loadDeck(null, []),
+    supabase.from("profiles").select("paused").maybeSingle<{ paused: boolean }>(),
   ]);
   return (
     <>
@@ -23,7 +24,17 @@ export default async function HomePage() {
         }
       />
       <Main>
-        <Deck initial={cards} colleges={(colleges ?? []) as { id: number; short_name: string }[]} />
+        {me?.paused ? (
+          <div className="box">
+            <h2 className="text-[28px]">Profile paused</h2>
+            <p>Nobody new sees you, and you can&apos;t swipe. Your chats still work.</p>
+            <Link className="btn-alt" href="/safety">
+              Turn it back on in Safety
+            </Link>
+          </div>
+        ) : (
+          <Deck initial={cards} colleges={(colleges ?? []) as { id: number; short_name: string }[]} />
+        )}
       </Main>
       <Dock current="/home" />
     </>

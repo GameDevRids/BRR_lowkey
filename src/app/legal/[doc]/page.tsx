@@ -14,10 +14,6 @@ const DOCS: Record<string, { title: string; body: string }> = {
     body: "No harassment, no fake profiles, no sharing anyone's chats or photos. The full rules are being drafted.",
   },
   terms: { title: "Terms of use (draft)", body: "The terms are being drafted and will be reviewed by a lawyer before launch." },
-  grievance: {
-    title: "Grievance officer",
-    body: "A grievance officer will be appointed before launch. Their name and contact details will appear here.",
-  },
 };
 
 export default async function LegalPage({ params }: PageProps<"/legal/[doc]">) {

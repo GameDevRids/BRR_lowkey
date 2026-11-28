@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const SIGNED_IN_ONLY = ["/home", "/onboarding", "/locked", "/profile", "/chats", "/games", "/safety"];
+const SIGNED_IN_ONLY = ["/home", "/onboarding", "/locked", "/profile", "/chats", "/games", "/safety", "/admin"];
 const SIGNED_OUT_ONLY = ["/join"];
 
 // LiveKit signalling (WebSocket + HTTPS). LiveKit Cloud also connects to

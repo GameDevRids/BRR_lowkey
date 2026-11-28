@@ -29,11 +29,17 @@ type Role = "anon" | "authenticated" | "service_role" | "supabase_auth_admin";
  * Runs `fn` inside a transaction as a Data API role, with the JWT `sub` set
  * like PostgREST does. Always rolls back the role switch afterwards.
  */
-export async function as<T>(db: Db, role: Role, userId: string | null, fn: (tx: Db) => Promise<T>): Promise<T> {
+export async function as<T>(
+  db: Db,
+  role: Role,
+  userId: string | null,
+  fn: (tx: Db) => Promise<T>,
+  extraClaims: Record<string, unknown> = {},
+): Promise<T> {
   await db.exec("begin");
   try {
     await db.query("select set_config('request.jwt.claims', $1, true)", [
-      userId ? JSON.stringify({ sub: userId, role }) : JSON.stringify({ role }),
+      JSON.stringify({ ...(userId ? { sub: userId } : {}), role, aal: "aal1", ...extraClaims }),
     ]);
     await db.exec(`set local role ${role}`);
     const out = await fn(db);
