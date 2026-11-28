@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getMyAccount, homeFor } from "@/lib/account";
 import { normalizeEmail } from "@/lib/email";
-import { clientIp, hit, limitKey } from "@/lib/rate-limit";
+import { checkAll, clientIp, limitMessage } from "@/lib/rate-limit";
 import { serviceClient, userClient } from "@/lib/supabase/server";
 
 // The email waits in an httpOnly cookie between the two steps, so it never
@@ -22,18 +22,21 @@ export async function requestCode(_: FormState, form: FormData): Promise<FormSta
   const email = parsed.success ? normalizeEmail(parsed.data.email) : null;
   if (!email) return { error: "Enter a valid college email." };
 
-  const ip = await clientIp();
-  const [ipOk, emailOk, emailDayOk] = await Promise.all([
+  const limits = await checkAll([
     // A whole campus can share one Wi-Fi address, so the IP limit is loose; the
     // per-email limits are what protect each inbox.
-    hit(limitKey("otp-ip", ip), 300, 3600),
-    hit(limitKey("otp-email", email), 3, 600),
-    hit(limitKey("otp-email-day", email), 8, 86400),
+    ["otp-ip", await clientIp(), 300, 3600],
+    ["otp-email", email, 3, 600],
+    ["otp-email-day", email, 8, 86400],
   ]);
-  if (!ipOk || !emailOk || !emailDayOk) return { error: "Too many codes asked for. Wait a few minutes and try again." };
+  const blocked = limitMessage(limits, (wait) => `Too many codes asked for. Try again in ${wait}.`);
+  if (blocked) return { error: blocked };
 
   const { data: college, error: collegeError } = await serviceClient().rpc("signup_college", { p_email: email });
-  if (collegeError) return { error: "Something went wrong. Try again." };
+  if (collegeError) {
+    console.error("signup_college_failed", { code: collegeError.code ?? "no_code" });
+    return { error: "Sign-in is unavailable right now. Try again shortly." };
+  }
   if (college === null) return { error: "Use your college email from one of the three partner colleges." };
 
   const supabase = await userClient();
@@ -58,12 +61,12 @@ export async function verifyCode(_: FormState, form: FormData): Promise<FormStat
   const parsed = codeSchema.safeParse({ code: String(form.get("code") ?? "").replace(/\s/g, "") });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
-  const ip = await clientIp();
-  const [ipOk, emailOk] = await Promise.all([
-    hit(limitKey("verify-ip", ip), 1000, 3600), // shared campus Wi-Fi, as above
-    hit(limitKey("verify-email", email), 5, 600),
+  const limits = await checkAll([
+    ["verify-ip", await clientIp(), 600, 3600], // shared campus Wi-Fi: about two tries per code the IP may request
+    ["verify-email", email, 5, 600], // what stops guessing: 5 tries per 10 minutes per email
   ]);
-  if (!ipOk || !emailOk) return { error: "Too many tries. Ask for a new code in a few minutes." };
+  const blocked = limitMessage(limits, (wait) => `Too many tries. Ask for a new code in ${wait}.`);
+  if (blocked) return { error: blocked };
 
   const supabase = await userClient();
   const { error } = await supabase.auth.verifyOtp({ email, token: parsed.data.code, type: "email" });
