@@ -1,9 +1,13 @@
 import type { ReactNode } from "react";
+import { Logo } from "./logo";
 
 export function Header({ right }: { right?: ReactNode }) {
   return (
     <header className="flex items-center justify-between px-5 pt-3.5 pb-2">
-      <span className="disp grad-text text-2xl">lowkey</span>
+      <span className="flex items-center gap-2">
+        <Logo size={30} />
+        <span className="disp grad-text text-2xl">lowkey</span>
+      </span>
       {right}
     </header>
   );
