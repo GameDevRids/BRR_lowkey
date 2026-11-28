@@ -1,0 +1,235 @@
+"use client";
+/* eslint-disable @next/next/no-img-element -- photos use short-lived signed URLs;
+   next/image would fetch and cache them on our server, which we don't want. */
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import type { DeckCard } from "@/lib/deck";
+import { moreCards, swipeAction } from "./actions";
+
+type College = { id: number; short_name: string };
+type Match = { name: string; iMove: "me" | "them" | "either" };
+
+const ic = (d: string, cls = "size-7") => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className={`${cls} fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]`}>
+    <path d={d} />
+  </svg>
+);
+const HEART = "M12 20s-8-4.8-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6.2-8 11-8 11z";
+const CROSS = "M6 6l12 12M18 6L6 18";
+const SWIPE_AT = 90;
+const STALE_MS = 90_000; // signed URLs last 120s; refresh cards older than this
+
+const ruleText = (m: Match) =>
+  m.iMove === "me"
+    ? "You make the first move, within 24 hours."
+    : m.iMove === "them"
+      ? `${m.name} makes the first move, within 24 hours.`
+      : "Either of you can say hi first.";
+
+export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: College[] }) {
+  const [cards, setCards] = useState(() => initial.map((c) => ({ ...c, at: Date.now() })));
+  const [college, setCollege] = useState<number | null>(null);
+  const [match, setMatch] = useState<Match | null>(null);
+  const [toast, setToast] = useState("");
+  const [loading, startLoading] = useTransition();
+  const [, startSwipe] = useTransition();
+  const [exhausted, setExhausted] = useState(initial.length === 0);
+
+  const top = cards[0];
+
+  const refill = useCallback(
+    (forCollege: number | null, keep: typeof cards, replace = false) =>
+      startLoading(async () => {
+        const more = await moreCards(forCollege, replace ? [] : keep.map((c) => c.id));
+        const stamped = more.map((c) => ({ ...c, at: Date.now() }));
+        setCards(replace ? stamped : [...keep, ...stamped.filter((c) => !keep.some((k) => k.id === c.id))]);
+        if (more.length === 0 && (replace || keep.length === 0)) setExhausted(true);
+        else setExhausted(false);
+      }),
+    [],
+  );
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 2600);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const decide = (like: boolean) => {
+    if (!top) return;
+    const rest = cards.slice(1);
+    // Cards waiting too long have expired photo links: fetch fresh ones.
+    const stale = rest.length > 0 && Date.now() - rest[0].at > STALE_MS;
+    setCards(stale ? [] : rest);
+    if (stale || rest.length < 3) refill(college, stale ? [] : rest, stale);
+    startSwipe(async () => {
+      const r = await swipeAction(top.id, like);
+      if (r.result === "match") setMatch({ name: top.nickname, iMove: r.iMove });
+      else if (r.result === "liked") setToast("Like sent. You match if they like you back.");
+      else if (r.result === "error") setToast(r.message);
+    });
+  };
+
+  const pickCollege = (id: number | null) => {
+    setCollege(id);
+    setCards([]);
+    refill(id, [], true);
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3.5">
+      <div className="-mx-4 flex flex-none gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none]" role="group" aria-label="Filter by college">
+        {[{ id: null as number | null, short_name: "All three colleges" }, ...colleges].map((c) => (
+          <button
+            key={c.id ?? "all"}
+            type="button"
+            aria-pressed={college === c.id}
+            onClick={() => pickCollege(c.id)}
+            className="btn shrink-0 px-[15px] py-2 text-[13px] whitespace-nowrap aria-pressed:border-text aria-pressed:bg-text aria-pressed:text-plum"
+          >
+            {c.short_name}
+          </button>
+        ))}
+      </div>
+
+      {top ? (
+        <>
+          <div className="relative min-h-[400px] flex-1">
+            <div className="absolute inset-x-3.5 top-3.5 -bottom-2 rounded-card bg-glass" aria-hidden="true" />
+            <SwipeCard key={top.id} card={top} onDecide={decide} onStale={() => refill(college, [], true)} />
+            {cards[1]?.photos[0] ? <img src={cards[1].photos[0]} alt="" className="hidden" /> : null}
+          </div>
+          <div className="flex items-center justify-center gap-[18px] pt-1">
+            <button type="button" aria-label={`Pass on ${top.nickname}`} onClick={() => decide(false)} className="btn size-[60px] rounded-full p-0">
+              {ic(CROSS)}
+            </button>
+            <button type="button" aria-label={`Like ${top.nickname}`} onClick={() => decide(true)} className="btn-main size-[74px] rounded-full p-0">
+              {ic(HEART)}
+            </button>
+          </div>
+        </>
+      ) : loading ? (
+        <div className="box flex-1 place-content-center text-center text-mute">Finding people…</div>
+      ) : exhausted ? (
+        <div className="box">
+          <h2 className="text-[28px]">You&apos;ve seen everyone</h2>
+          <p>Try another college, or check back later. People you passed come back after 30 days.</p>
+        </div>
+      ) : null}
+
+      {match && (
+        <div className="fixed inset-0 z-20 flex flex-col justify-end bg-[rgb(8_3_16/0.65)] backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="match-h">
+          <div className="sheet-up mx-auto flex w-full max-w-[430px] flex-col gap-4 rounded-t-[34px] p-7 text-center text-plum" style={{ background: "var(--grad)" }}>
+            <h2 id="match-h" className="text-[42px]">
+              It&apos;s a match with {match.name}
+            </h2>
+            <p>{ruleText(match)}</p>
+            <Link href="/chats" className="btn-alt">
+              Go to chats
+            </Link>
+            <button type="button" className="btn border-plum/30" onClick={() => setMatch(null)} autoFocus>
+              Keep swiping
+            </button>
+          </div>
+        </div>
+      )}
+
+      {toast ? (
+        <div role="status" className="fixed inset-x-5 bottom-24 z-30 mx-auto max-w-[390px] rounded-full bg-white px-4 py-3 text-center font-semibold text-plum">
+          {toast}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function SwipeCard({ card, onDecide, onStale }: { card: DeckCard; onDecide: (like: boolean) => void; onStale: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const start = useRef<number | null>(null);
+  const [dx, setDx] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [photo, setPhoto] = useState(0);
+
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowLeft") onDecide(false);
+    if (e.key === "ArrowRight") onDecide(true);
+  };
+
+  return (
+    <div
+      ref={ref}
+      tabIndex={0}
+      onKeyDown={onKey}
+      aria-label={`${card.nickname}, ${card.age}. Left arrow passes, right arrow likes.`}
+      className="absolute inset-0 cursor-grab touch-none overflow-hidden rounded-card bg-card select-none focus-visible:outline-2"
+      style={{
+        transform: `translateX(${dx}px) rotate(${dx / 20}deg)`,
+        transition: dragging ? "none" : "transform .35s cubic-bezier(.2,1.4,.4,1)",
+      }}
+      onPointerDown={(e) => {
+        start.current = e.clientX;
+        setDragging(true);
+        ref.current?.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        if (start.current !== null) setDx(e.clientX - start.current);
+      }}
+      onPointerUp={(e) => {
+        if (start.current === null) return;
+        const moved = e.clientX - start.current;
+        start.current = null;
+        setDragging(false);
+        if (Math.abs(moved) > SWIPE_AT) return onDecide(moved > 0);
+        setDx(0);
+        // A tap (not a drag) flips through photos: right half next, left half back.
+        if (Math.abs(moved) < 8 && card.photos.length > 1) {
+          const rect = ref.current!.getBoundingClientRect();
+          setPhoto((p) => (e.clientX > rect.left + rect.width / 2 ? Math.min(p + 1, card.photos.length - 1) : Math.max(p - 1, 0)));
+        }
+      }}
+      onPointerCancel={() => {
+        start.current = null;
+        setDragging(false);
+        setDx(0);
+      }}
+    >
+      {card.photos[photo] ? (
+        <img src={card.photos[photo]} alt="" draggable={false} onError={onStale} className="absolute inset-0 size-full object-cover" />
+      ) : (
+        <div className="absolute inset-0 grid place-items-center text-[160px] font-bold text-white/85" style={{ background: "linear-gradient(#37205f,#190d2e)" }}>
+          {card.nickname.slice(0, 1).toUpperCase()}
+        </div>
+      )}
+      {card.photos.length > 1 && (
+        <div className="absolute inset-x-4 top-3 flex gap-1" aria-hidden="true">
+          {card.photos.map((_, i) => (
+            <i key={i} className={`h-1 flex-1 rounded-full ${i === photo ? "bg-white" : "bg-white/35"}`} />
+          ))}
+        </div>
+      )}
+      <span className="disp absolute top-7 left-5 z-10 -rotate-10 rounded-full bg-cyan px-[22px] py-2 text-2xl text-plum" style={{ opacity: Math.max(0, dx / SWIPE_AT) }}>
+        Like
+      </span>
+      <span className="disp absolute top-7 right-5 z-10 rotate-10 rounded-full bg-white px-[22px] py-2 text-2xl text-plum" style={{ opacity: Math.max(0, -dx / SWIPE_AT) }}>
+        Pass
+      </span>
+      <div className="absolute inset-x-2.5 bottom-2.5 flex flex-col gap-2 rounded-box border border-line bg-[rgb(20_11_36/0.55)] p-[18px] backdrop-blur-[18px]">
+        <h2 className="text-[32px]">
+          {card.nickname}, {card.age}
+        </h2>
+        <div className="text-[13px] text-mute">{card.college}, verified student</div>
+        {card.bio ? <p className="line-clamp-3 whitespace-pre-line">{card.bio}</p> : null}
+        {card.interests.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {card.interests.map((t) => (
+              <span key={t} className="chip">
+                {t}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

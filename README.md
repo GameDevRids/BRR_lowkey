@@ -10,8 +10,9 @@ legal drafts arrive in the hardening phase; this covers what exists so far.
 |---|---|
 | 1. Auth: college email OTP, 18+ check, consents | done |
 | 2. Profiles: nickname, photos (EXIF stripped), bio, interests, gender, show me | done |
-| 3. Swiping | next |
-| 4–7. Swiping, chat, voice, safety and admin, hardening | to do |
+| 3. Swiping: deck, college filter, likes and passes, matches, woman-first 24h | done |
+| 4. Chat | next |
+| 5–7. Swiping, chat, voice, safety and admin, hardening | to do |
 
 ## Run locally
 
@@ -62,6 +63,20 @@ Migrations are run by hand. Read each one first.
 - The service-role key is used only on the server: for the server-only functions
   (`rate_limit_hit`, `signup_college`, `register_photo`, `media_deleted`) and for
   Storage uploads, deletes and signed URLs.
+
+## Swiping and matches
+
+- `private.can_see(viewer, target)` is the single rule for who may see whom:
+  both active with a complete profile, neither paused, no block either way,
+  each fits the other's "show me", and hide-own-college hides people both ways.
+- `get_deck` returns only public card fields (nickname, age, college, bio,
+  interests, photo paths) and is rate limited to slow scraping.
+- Nobody can read `swipes`, so "who liked me" is never exposed. Swiping on
+  someone you can't see returns the same `not_visible` whether they exist or not.
+- A like is final; a pass hides someone for 30 days.
+- Woman–man matches: the woman moves first within 24 hours. The deadline is
+  enforced when matches are read (and when messages are sent, phase 4), and
+  `expire_overdue_matches()` marks them expired on a schedule.
 
 ## Photos
 

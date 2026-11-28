@@ -2,9 +2,17 @@ import Link from "next/link";
 import { Dock } from "@/components/dock";
 import { Header, Main } from "@/components/ui";
 import { requireAccount } from "@/lib/account";
+import { loadDeck } from "@/lib/deck";
+import { userClient } from "@/lib/supabase/server";
+import { Deck } from "./deck";
 
 export default async function HomePage() {
-  const account = await requireAccount("member");
+  await requireAccount("member");
+  const supabase = await userClient();
+  const [{ data: colleges }, cards] = await Promise.all([
+    supabase.from("colleges").select("id, short_name").order("id"),
+    loadDeck(null, []),
+  ]);
   return (
     <>
       <Header
@@ -15,12 +23,7 @@ export default async function HomePage() {
         }
       />
       <Main>
-        <div className="box">
-          <h2 className="text-[28px]">You&apos;re in.</h2>
-          <p className="text-mute">
-            Verified at {account.college_name}. Swiping arrives in the next phase.
-          </p>
-        </div>
+        <Deck initial={cards} colleges={(colleges ?? []) as { id: number; short_name: string }[]} />
       </Main>
       <Dock current="/home" />
     </>

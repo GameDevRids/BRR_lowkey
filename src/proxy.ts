@@ -11,7 +11,8 @@ function contentSecurityPolicy(nonce: string, supabaseUrl: string) {
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
-    `style-src-elem 'self' 'nonce-${nonce}'`,
+    // The dev server injects <style> tags for hot reload without a nonce.
+    isDev ? "style-src-elem 'self' 'unsafe-inline'" : `style-src-elem 'self' 'nonce-${nonce}'`,
     // Inline style attributes only (card colours). No inline <style> without the nonce.
     "style-src-attr 'unsafe-inline'",
     `img-src 'self' blob: data: ${supabase.origin}`,
