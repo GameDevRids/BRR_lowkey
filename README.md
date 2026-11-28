@@ -1,20 +1,50 @@
 # lowkey
 
-A dating PWA for verified students (18+) of three colleges. Next.js (App Router),
-TypeScript, Tailwind 4 and Supabase (Mumbai). The full README, launch checklist and
-legal drafts arrive in the hardening phase; this covers what exists so far.
+A dating PWA for verified students (18+) of three colleges. Next.js 16 (App
+Router), TypeScript, Tailwind 4, Supabase in Mumbai (Auth, Postgres, Realtime,
+private Storage) and LiveKit for voice calls.
 
-## Status
+**Not launched.** Everything still unverified is in
+[LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md). Legal texts are drafts for a lawyer.
 
-| Phase | State |
+## Documents
+
+| | |
 |---|---|
-| 1. Auth: college email OTP, 18+ check, consents | done |
-| 2. Profiles: nickname, photos (EXIF stripped), bio, interests, gender, show me | done |
-| 3. Swiping: deck, college filter, likes and passes, matches, woman-first 24h | done |
-| 4. Chat: realtime text, voice notes, 24h and view-once, cleanup, deterrents | done |
-| 5. Voice calls (LiveKit, audio only, never recorded) | done |
-| 6. Safety and admin: block, report, feedback, pause, hide, export, delete, grievances, admin | done |
-| 7. Swiping, chat, voice, safety and admin, hardening | to do |
+| [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md) | Everything to do and verify before real users |
+| [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) | Threats, mitigations and residual risks |
+| [docs/RETENTION.md](docs/RETENTION.md) | What is kept, for how long, and why (draft) |
+| [docs/BREACH_RESPONSE.md](docs/BREACH_RESPONSE.md) | Breach runbook and notification clocks (draft) |
+| [docs/legal/](docs/legal) | Privacy notice, Terms, Community Rules (drafts, shown in the app at `/legal/*`) |
+
+## What's built
+
+| Phase | |
+|---|---|
+| 1. Auth | College-email OTP, domain allowlist hook, server-side 18+ check, separate consents |
+| 2. Profiles | Nickname, photos (EXIF stripped), bio, interests, gender, who to show |
+| 3. Swiping | Deck, college filter, likes and passes, matches, woman-first 24h rule |
+| 4. Chat | Realtime text, voice notes, 24h and view-once, server cleanup, screenshot deterrents |
+| 5. Calls | LiveKit voice calls, audio only, never recorded |
+| 6. Safety and admin | Block, report with evidence, feedback, pause, hide, export, delete, grievances, admin console with two-factor and audit log |
+| 7. Hardening | Error pages, icons, static-only service worker, grant audit tests, CI, legal drafts, breach plan, checklist |
+
+Games: a "coming soon" screen only.
+
+## Project layout
+
+```
+src/app/            pages and Server Actions (each action re-checks the session)
+src/app/admin/      safety console (staff role + two-factor)
+src/app/api/        cron sweep, LiveKit webhook, data export
+src/components/     UI, call provider, report/block sheet
+src/lib/            Supabase clients, images, audio, LiveKit, rate limits
+src/proxy.ts        CSP nonce, session refresh, optimistic redirects
+supabase/migrations 0001–0006, run in order
+supabase/seed.sql   FAKE colleges (.test domains) only
+tests/db/           RLS and function tests on PGlite + a Supabase stub
+docs/               threat model, retention, breach plan, legal drafts
+```
 
 ## Run locally
 
@@ -33,14 +63,27 @@ npm run build
 The database tests run on [PGlite](https://pglite.dev) (Postgres in WASM), so no
 Docker is needed. `tests/db/supabase-stub.sql` recreates Supabase's roles and its
 permissive default grants, then every migration runs on top, so the tests prove our
-revokes and RLS policies work.
+revokes and RLS policies work. `tests/db/grants.test.ts` audits the whole database:
+RLS everywhere, nothing callable by `anon`, an exact allowlist of functions for
+signed-in users, `search_path` pinned on every SECURITY DEFINER function, private
+buckets and an append-only audit log.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs lint, tests, build and type
+check on every push and pull request.
+
+> **Windows note:** Smart App Control can block the test runner's native module
+> (`rolldown-binding.win32-x64-msvc.node`). Then `npm test` fails locally with
+> "An Application Control policy has blocked this file". Run the tests in CI or
+> WSL instead; don't weaken the policy just for this.
+
+To regenerate the PNG icons from `public/icon.svg`: `node scripts/icons.mjs`.
 
 ## Supabase setup (once per project)
 
 Migrations are run by hand. Read each one first.
 
 1. Create the project in **Mumbai (ap-south-1)**.
-2. SQL editor: run each file in `supabase/migrations/` in order (0001, 0002, …), then
+2. SQL editor: run each file in `supabase/migrations/` in order (0001 to 0006), then
    `supabase/seed.sql` (fake `.test` colleges; replace with the real colleges and
    domains before launch). 0002 creates the private `photos` Storage bucket,
    0004 the private `voice` bucket. Enable the `pg_cron` extension before 0004
@@ -170,6 +213,19 @@ Migrations are run by hand. Read each one first.
 - Rate-limit keys are HMAC hashes, never raw emails or IPs. The email between the
   two sign-in steps sits in an httpOnly cookie, never in a URL.
 - Every page renders per request with a fresh CSP nonce; responses are `no-store`.
+
+## Offline and the service worker
+
+`public/sw.js` exists only so the app can be installed. It caches hashed build
+files and icons, nothing else: pages, API responses, messages, photos and voice
+notes always go to the network and are never stored offline.
+
+## Logging
+
+The app logs no request bodies, message text, emails, dates of birth or phone
+numbers. Error pages show only a digest. Rate-limit keys are HMAC hashes. The
+cron endpoint returns counts only. Review your host's and Supabase's request
+logs before launch (see the checklist).
 
 ## Age check
 

@@ -30,7 +30,8 @@ export function EmailForm() {
         {pending ? "Sending…" : "Send my code"}
       </button>
       <p className="text-[13px] text-mute">
-        Read the <Link className="underline" href="/legal/privacy">privacy notice</Link> and{" "}
+        Read the <Link className="underline" href="/legal/privacy">privacy notice</Link>,{" "}
+        <Link className="underline" href="/legal/terms">terms</Link> and{" "}
         <Link className="underline" href="/legal/rules">community rules</Link> before you join.
       </p>
     </form>

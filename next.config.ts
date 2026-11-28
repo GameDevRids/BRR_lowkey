@@ -8,6 +8,8 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "no-referrer" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+  { key: "X-DNS-Prefetch-Control", value: "off" },
+  { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
   {
     key: "Permissions-Policy",
     // Microphone is for voice notes and calls. No camera, location or contacts.
@@ -25,6 +27,8 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "9mb" },
   },
   reactStrictMode: true,
+  // The legal drafts are read from docs/legal at request time.
+  outputFileTracingIncludes: { "/legal/[doc]": ["./docs/legal/**/*.md"] },
   turbopack: {
     rules: {
       "*.css": {
@@ -37,9 +41,9 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: securityHeaders },
       // Pages and data must never be stored by browsers, proxies or the service worker.
-      // Only hashed build assets and the icon/manifest may be cached.
+      // Only hashed build assets, icons and the manifest may be cached.
       {
-        source: "/((?!_next/static|icon.svg|manifest.webmanifest).*)",
+        source: "/((?!_next/static|icon|apple-touch-icon|manifest.webmanifest).*)",
         headers: [{ key: "Cache-Control", value: "no-store" }],
       },
     ];

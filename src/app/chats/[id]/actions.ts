@@ -6,6 +6,7 @@ import { z } from "zod";
 import { MAX_VOICE_BYTES, MAX_VOICE_MS, sniffAudio } from "@/lib/audio";
 import { loadMessages, type ChatMessage } from "@/lib/chat";
 import { VOICE_BUCKET, signVoicePath } from "@/lib/photos";
+import { hit, limitKey } from "@/lib/rate-limit";
 import { serviceClient, userClient } from "@/lib/supabase/server";
 
 async function requireUserId(): Promise<string> {
@@ -115,15 +116,18 @@ export async function openOnce(messageId: string): Promise<Opened> {
 export async function voiceUrl(messageId: string): Promise<string | null> {
   const id = idSchema.safeParse(messageId);
   if (!id.success) return null;
-  await requireUserId();
+  const uid = await requireUserId();
+  if (!(await hit(limitKey("voice-url", uid), 200, 3600))) return null;
   const supabase = await userClient();
   const { data: path } = await supabase.rpc("voice_path_for", { p_message: id.data });
   return typeof path === "string" ? signVoicePath(path) : null;
 }
 
-export async function refreshMessages(matchId: string): Promise<ChatMessage[]> {
+export async function refreshMessages(matchId: string): Promise<ChatMessage[] | null> {
   const id = idSchema.safeParse(matchId);
   if (!id.success) return [];
-  await requireUserId();
+  const uid = await requireUserId();
+  // The chat polls every 20 s; this allows a few open tabs. Null = keep what you have.
+  if (!(await hit(limitKey("chat-refresh", uid), 900, 3600))) return null;
   return loadMessages(id.data);
 }

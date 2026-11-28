@@ -73,7 +73,10 @@ export function Chat(props: {
   const { call, busy } = useCall();
   const [safety, setSafety] = useState(false);
 
-  const refresh = useCallback(async () => setMessages(await refreshMessages(matchId)), [matchId]);
+  const refresh = useCallback(async () => {
+    const fresh = await refreshMessages(matchId);
+    if (fresh) setMessages(fresh);
+  }, [matchId]);
 
   // Realtime: new messages arrive through RLS-checked inserts. Expiry and
   // view-once deletions are caught by the timer and a light refresh, so we
