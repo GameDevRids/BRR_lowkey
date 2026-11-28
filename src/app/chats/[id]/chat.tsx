@@ -64,17 +64,23 @@ export function Chat(props: {
   const [sending, startSending] = useTransition();
   const recorder = useRef<MediaRecorder | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
+  // Audio the browser refused to start (autoplay rules after a network wait): one tap plays it.
+  const [blocked, setBlocked] = useState<HTMLAudioElement | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const opening = useRef(new Set<string>());
 
-  // Locked until the other person (the first mover) sends something.
-  const locked = props.locked && !messages.some((m) => m.sender !== myId);
+  // Locked until the other person (the first mover) sends something. Once they
+  // have, it stays unlocked even after that message is opened (view-once) or expires.
+  const [heard, setHeard] = useState(false);
+  if (!heard && messages.some((m) => m.sender !== myId)) setHeard(true);
+  const locked = props.locked && !heard;
   // Calls open once the conversation has started (the server checks this too).
-  const canCall = props.opened || messages.length > 0;
+  const canCall = props.opened || heard || messages.length > 0;
   const { call, busy } = useCall();
   const [safety, setSafety] = useState(false);
 
   const refresh = useCallback(async () => {
-    const fresh = await refreshMessages(matchId);
+    const fresh = await refreshMessages(matchId).catch(() => null);
     if (fresh) setMessages(fresh);
   }, [matchId]);
 
@@ -152,9 +158,25 @@ export function Chat(props: {
 
   const play = (url: string) => {
     audio.current?.pause();
-    audio.current = new Audio(url);
-    void audio.current.play();
+    const a = new Audio(url);
+    audio.current = a;
+    setBlocked(null);
+    a.play().catch(() => setBlocked(a));
   };
+
+  // Leaving the chat throws away a recording in progress, turns the mic off and stops playback.
+  useEffect(
+    () => () => {
+      audio.current?.pause();
+      const rec = recorder.current;
+      if (rec?.state === "recording") {
+        rec.onstop = null;
+        rec.stop();
+        rec.stream.getTracks().forEach((t) => t.stop());
+      }
+    },
+    [],
+  );
 
   const startRecording = async () => {
     setError("");
@@ -241,6 +263,8 @@ export function Chat(props: {
               key={v}
               type="button"
               aria-pressed={mode === v}
+              // The recording is sent with the mode it started with, so don't let it change midway.
+              disabled={recording !== null}
               onClick={() => setMode(v)}
               className="btn px-[15px] py-2 text-[13px] aria-pressed:border-text aria-pressed:bg-text aria-pressed:text-plum"
             >
@@ -278,6 +302,9 @@ export function Chat(props: {
                 type="button"
                 className={`${bubble} border border-dashed border-cyan text-left text-cyan`}
                 onClick={async () => {
+                  // A double tap would open it twice: the second finds it gone and shows an error.
+                  if (opening.current.has(m.id)) return;
+                  opening.current.add(m.id);
                   const r = await openOnce(m.id);
                   setMessages((prev) => prev.filter((x) => x.id !== m.id));
                   if (r?.kind === "text") setOpened(r);
@@ -317,6 +344,21 @@ export function Chat(props: {
         })}
         <div ref={endRef} />
       </div>
+
+      {blocked && (
+        <div className="px-4">
+          <button
+            type="button"
+            className="btn-alt w-full"
+            onClick={() => {
+              void blocked.play().catch(() => setError("Couldn't play that voice note."));
+              setBlocked(null);
+            }}
+          >
+            ▶ Tap to play voice note
+          </button>
+        </div>
+      )}
 
       {error ? (
         <p role="alert" className="px-4 font-semibold text-danger">

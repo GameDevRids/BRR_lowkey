@@ -34,14 +34,19 @@ export const toMessage = (r: Row): ChatMessage => ({
   expiresAt: r.expires_at,
 });
 
-/** Messages in one match. RLS returns nothing unless the caller is in a live match. */
-export async function loadMessages(matchId: string): Promise<ChatMessage[]> {
+/**
+ * The newest 500 messages in one match, oldest first. RLS returns nothing
+ * unless the caller is in a live match. Null when the query failed, so callers
+ * can keep what they already show.
+ */
+export async function loadMessages(matchId: string): Promise<ChatMessage[] | null> {
   const supabase = await userClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("messages")
     .select("id, sender, kind, mode, body, duration_ms, created_at, expires_at")
     .eq("match_id", matchId)
-    .order("created_at")
+    .order("created_at", { ascending: false })
     .limit(500);
-  return ((data ?? []) as Row[]).map(toMessage);
+  if (error || !data) return null;
+  return (data as Row[]).map(toMessage).reverse();
 }

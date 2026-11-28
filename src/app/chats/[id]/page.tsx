@@ -31,7 +31,7 @@ export default async function ChatPage({ params }: PageProps<"/chats/[id]">) {
       opened={match.iMove === "open"}
       rule={moveRule(match.iMove, match.nickname, match.deadline)}
       watermark={`${profile?.nickname ?? "you"} · ${code}`}
-      initial={messages}
+      initial={messages ?? []}
     />
   );
 }

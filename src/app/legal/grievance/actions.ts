@@ -16,7 +16,7 @@ const schema = z.object({
 export async function filePublic(_: FileState, form: FormData): Promise<FileState> {
   const parsed = schema.safeParse({ category: form.get("category"), contact: form.get("contact"), description: form.get("description") });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  if (!(await hit(limitKey("grievance-ip", await clientIp()), 5, 86400))) return { error: "Too many complaints from this network today. Email the grievance officer instead." };
+  if (!(await hit(limitKey("grievance-ip", await clientIp()), 30, 86400))) return { error: "Too many complaints from this network today. Email the grievance officer instead." };
   const { data } = await serviceClient().rpc("file_public_grievance", {
     p_category: parsed.data.category,
     p_contact: parsed.data.contact,

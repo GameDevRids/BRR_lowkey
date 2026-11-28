@@ -15,6 +15,7 @@ private Storage) and LiveKit for voice calls.
 | [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) | Threats, mitigations and residual risks |
 | [docs/RETENTION.md](docs/RETENTION.md) | What is kept, for how long, and why (draft) |
 | [docs/BREACH_RESPONSE.md](docs/BREACH_RESPONSE.md) | Breach runbook and notification clocks (draft) |
+| [docs/AUDIT_2026-11.md](docs/AUDIT_2026-11.md) | November 2026 audit: fixes, open findings, feature plan |
 | [docs/legal/](docs/legal) | Privacy notice, Terms, Community Rules (drafts, shown in the app at `/legal/*`) |
 
 ## What's built
@@ -40,7 +41,7 @@ src/app/api/        cron sweep, LiveKit webhook, data export
 src/components/     UI, call provider, report/block sheet
 src/lib/            Supabase clients, images, audio, LiveKit, rate limits
 src/proxy.ts        CSP nonce, session refresh, optimistic redirects
-supabase/migrations 0001–0006, run in order
+supabase/migrations 0001–0007, run in order
 supabase/seed.sql   FAKE colleges (.test domains) only
 tests/db/           RLS and function tests on PGlite + a Supabase stub
 docs/               threat model, retention, breach plan, legal drafts
@@ -83,7 +84,7 @@ To regenerate the PNG icons from `public/icon.svg`: `node scripts/icons.mjs`.
 Migrations are run by hand. Read each one first.
 
 1. Create the project in **Mumbai (ap-south-1)**.
-2. SQL editor: run each file in `supabase/migrations/` in order (0001 to 0006), then
+2. SQL editor: run each file in `supabase/migrations/` in order (0001 to 0007), then
    `supabase/seed.sql` (fake `.test` colleges; replace with the real colleges and
    domains before launch). 0002 creates the private `photos` Storage bucket,
    0004 the private `voice` bucket. Enable the `pg_cron` extension before 0004
@@ -95,6 +96,9 @@ Migrations are run by hand. Read each one first.
    sign-ins and every OAuth provider.
 5. **Authentication > Email Templates > Magic Link**: send the code, not a link,
    e.g. `Your lowkey code is {{ .Token }}`. Set the OTP expiry to 10 minutes or less.
+   **Email OTP length must be 6 digits** (Authentication > Sign In / Providers >
+   Email > Email OTP Length): the sign-in form only accepts exactly 6 digits, so
+   any other length locks everyone out.
 6. **Authentication > Rate Limits**: keep them tight. The app adds its own limits,
    but people can call Supabase Auth directly.
 7. **Custom SMTP**: needed for real users (the built-in sender is for testing only).
@@ -137,8 +141,11 @@ Migrations are run by hand. Read each one first.
   `sweep_expired()` deletes rows and queues files (pg_cron every 5 minutes, set
   up by 0004 if the `pg_cron` extension is enabled); and `GET /api/cron/sweep`
   (with `Authorization: Bearer $CRON_SECRET`) deletes the queued files from
-  Storage. **Schedule that route every 5 minutes** (Vercel Cron, pg_net, or any
-  scheduler). Until it runs, expired files are unreachable but still stored.
+  Storage. **Schedule that route every 5 minutes**: on Vercel Hobby (cron at most
+  daily) run [`scripts/schedule-sweep.sql`](scripts/schedule-sweep.sql) once in
+  Supabase (pg_cron + pg_net); `vercel.json` adds a daily Vercel Cron as a
+  fallback. On Vercel Pro a 5-minute Vercel Cron works instead. Until it runs,
+  expired files are unreachable but still stored.
 - Voice notes: recorded in the browser, type checked from the file's bytes,
   uploaded by the server to the private `voice` bucket only after the send rules
   pass, played through 60-second signed links.

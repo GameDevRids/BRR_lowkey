@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { SafetySheet } from "@/components/safety-sheet";
 import type { DeckCard } from "@/lib/deck";
 import { moreCards, swipeAction } from "./actions";
+import { mergeCards } from "./merge";
 
 type College = { id: number; short_name: string };
 type Match = { name: string; iMove: "me" | "them" | "either" };
@@ -40,15 +41,26 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
   const [reporting, setReporting] = useState<DeckCard | null>(null);
 
   const top = cards[0];
+  // Everyone swiped this visit. A refill can be slow, or answer before the swipe
+  // is saved, so its results are filtered against this and never bring them back.
+  const gone = useRef(new Set<string>());
+  // Only the latest refill counts (a slow one for the old college is dropped).
+  const seq = useRef(0);
 
   const refill = useCallback(
     (forCollege: number | null, keep: typeof cards, replace = false) =>
       startLoading(async () => {
-        const more = await moreCards(forCollege, replace ? [] : keep.map((c) => c.id));
-        const stamped = more.map((c) => ({ ...c, at: Date.now() }));
-        setCards(replace ? stamped : [...keep, ...stamped.filter((c) => !keep.some((k) => k.id === c.id))]);
-        if (more.length === 0 && (replace || keep.length === 0)) setExhausted(true);
-        else setExhausted(false);
+        const mine = ++seq.current;
+        const keepIds = replace ? [] : keep.map((c) => c.id);
+        const exclude = [...new Set([...keepIds, ...[...gone.current].slice(-10)])].slice(0, 20);
+        const more = await moreCards(forCollege, exclude).catch(() => []);
+        if (mine !== seq.current) return;
+        const fresh = more.map((c) => ({ ...c, at: Date.now() }));
+        setCards((prev) => {
+          const next = mergeCards(prev, fresh, gone.current, replace);
+          setExhausted(next.length === 0);
+          return next;
+        });
       }),
     [],
   );
@@ -61,6 +73,7 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
 
   const decide = (like: boolean) => {
     if (!top) return;
+    gone.current.add(top.id);
     const rest = cards.slice(1);
     // Cards waiting too long have expired photo links: fetch fresh ones.
     const stale = rest.length > 0 && Date.now() - rest[0].at > STALE_MS;
@@ -131,6 +144,7 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
           startOnReport
           onClose={() => setReporting(null)}
           onDone={(message) => {
+            gone.current.add(reporting.id);
             setCards((prev) => prev.filter((c) => c.id !== reporting.id));
             setToast(message);
           }}
