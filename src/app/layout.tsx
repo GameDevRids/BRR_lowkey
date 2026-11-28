@@ -1,0 +1,36 @@
+import type { Metadata, Viewport } from "next";
+import { Onest } from "next/font/google";
+import { connection } from "next/server";
+import "./globals.css";
+
+const onest = Onest({ variable: "--font-onest", subsets: ["latin"], weight: ["400", "600", "700"] });
+
+export const metadata: Metadata = {
+  title: "lowkey",
+  description: "Dating for verified students of three colleges. 18+ only.",
+  applicationName: "lowkey",
+  appleWebApp: { capable: true, title: "lowkey", statusBarStyle: "black-translucent" },
+  icons: { icon: "/icon.svg" },
+  robots: { index: false, follow: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#140b24",
+  colorScheme: "dark",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Every page renders per request, so each gets a fresh CSP nonce (see src/proxy.ts)
+  // and nothing private is ever prerendered.
+  await connection();
+  return (
+    <html lang="en" className={`${onest.variable} antialiased`}>
+      <body>
+        <div className="app-frame">{children}</div>
+      </body>
+    </html>
+  );
+}

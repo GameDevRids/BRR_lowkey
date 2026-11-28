@@ -1,0 +1,149 @@
+@import "tailwindcss";
+
+/* lowkey design tokens, taken from the lowkey.html reference (dark only). */
+@theme {
+  --color-bg: #140b24;
+  --color-ink: #0e0719;
+  --color-text: #f7f2ff;
+  --color-mute: #b6a8d4;
+  --color-faint: #8f81ad;
+  --color-coral: #ff6b8b;
+  --color-violet: #8b6cff;
+  --color-cyan: #5ee7e0;
+  --color-plum: #1a0b2e;
+  --color-sheet: #23153c;
+  --color-card: #241640;
+  --color-danger: #ff9db0;
+  --color-glass: rgb(255 255 255 / 0.08);
+  --color-line: rgb(255 255 255 / 0.14);
+  --font-sans: var(--font-onest), system-ui, sans-serif;
+  --radius-field: 18px;
+  --radius-box: 26px;
+  --radius-card: 34px;
+}
+
+:root {
+  --grad: linear-gradient(110deg, #ff6b8b, #b66cff 55%, #7c8cff);
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: var(--color-ink);
+  color: var(--color-text);
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+@layer base {
+  h1,
+  h2,
+  h3,
+  .disp {
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -0.035em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-cyan);
+    outline-offset: 2px;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-faint);
+  }
+}
+
+/* Phone-width frame with the violet and coral glows. */
+@utility app-frame {
+  width: 100%;
+  max-width: 430px;
+  min-height: 100dvh;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background:
+    radial-gradient(90% 45% at 100% 0, rgb(139 108 255 / 0.34), transparent),
+    radial-gradient(80% 40% at 0 100%, rgb(255 107 139 / 0.22), transparent),
+    var(--color-bg);
+}
+@utility grad-text {
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@utility glass {
+  background: var(--color-glass);
+  border: 1px solid var(--color-line);
+  backdrop-filter: blur(20px);
+}
+@utility box {
+  @apply glass flex flex-col gap-3 rounded-box p-[18px];
+}
+@utility btn {
+  @apply glass inline-flex items-center justify-center gap-2 rounded-full px-[18px] py-[11px] font-semibold transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-40;
+}
+@utility btn-main {
+  @apply btn border-0 text-plum;
+  background: var(--grad);
+  box-shadow: 0 8px 28px rgb(182 108 255 / 0.35);
+}
+@utility btn-alt {
+  @apply btn border-0 bg-white text-plum;
+}
+@utility field {
+  @apply flex flex-col gap-2 text-sm font-semibold;
+}
+@utility input {
+  @apply glass w-full rounded-field px-4 py-[13px] text-base font-normal;
+}
+/* The iOS-style switch from the reference. */
+@utility switch {
+  appearance: none;
+  flex: none;
+  width: 46px;
+  height: 28px;
+  padding: 3px;
+  border-radius: 99px;
+  cursor: pointer;
+  background: var(--color-glass);
+  border: 1px solid var(--color-line);
+  &::before {
+    content: "";
+    display: block;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    transition: translate 0.2s;
+  }
+  &:checked {
+    background: var(--color-violet);
+  }
+  &:checked::before {
+    translate: 18px 0;
+  }
+}
+@utility chip {
+  @apply rounded-full bg-white/15 px-[11px] py-[3px] text-xs;
+}
+@utility tag {
+  @apply glass rounded-full px-2.5 py-1 text-[11px] text-mute;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-up {
+    animation: sheet-up 0.35s cubic-bezier(0.2, 1.1, 0.4, 1);
+  }
+  @keyframes sheet-up {
+    from {
+      translate: 0 100%;
+    }
+  }
+}

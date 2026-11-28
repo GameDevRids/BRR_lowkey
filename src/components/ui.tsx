@@ -1,0 +1,46 @@
+import type { ReactNode } from "react";
+
+export function Header({ right }: { right?: ReactNode }) {
+  return (
+    <header className="flex items-center justify-between px-5 pt-3.5 pb-2">
+      <span className="disp grad-text text-2xl">lowkey</span>
+      {right}
+    </header>
+  );
+}
+
+export function Hero({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="pt-7 pb-2">
+      <h1 className="text-[44px]">{title}</h1>
+      {children ? <p className="mt-3 text-mute">{children}</p> : null}
+    </div>
+  );
+}
+
+/** The three-segment progress bar from the join flow. */
+export function Steps({ at, of = 3 }: { at: number; of?: number }) {
+  return (
+    <div className="flex flex-none gap-1.5" aria-label={`Step ${at} of ${of}`}>
+      {Array.from({ length: of }, (_, i) => (
+        <i
+          key={i}
+          className="h-1 flex-1 rounded-full"
+          style={{ background: i < at ? "var(--grad)" : "var(--color-line)" }}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function Main({ children }: { children: ReactNode }) {
+  return <main className="flex min-h-0 flex-1 flex-col gap-3.5 px-4 pt-2 pb-4">{children}</main>;
+}
+
+export function ErrorText({ children }: { children?: string }) {
+  return (
+    <p className="min-h-[1em] font-semibold text-danger" role="alert">
+      {children}
+    </p>
+  );
+}
