@@ -4,10 +4,21 @@ import { NextResponse, type NextRequest } from "next/server";
 const SIGNED_IN_ONLY = ["/home", "/onboarding", "/locked", "/profile", "/chats", "/games", "/safety"];
 const SIGNED_OUT_ONLY = ["/join"];
 
+// LiveKit signalling (WebSocket + HTTPS). LiveKit Cloud also connects to
+// regional subdomains of the project host, so allow those too.
+function liveKitSources(): string {
+  const raw = process.env.LIVEKIT_URL;
+  if (!raw || !/^wss:\/\//.test(raw)) return "";
+  const host = new URL(raw).host;
+  const hosts = host.endsWith(".livekit.cloud") ? [host, "*.livekit.cloud"] : [host];
+  return hosts.flatMap((h) => [`wss://${h}`, `https://${h}`]).join(" ");
+}
+
 function contentSecurityPolicy(nonce: string, supabaseUrl: string) {
   const isDev = process.env.NODE_ENV === "development";
   const supabase = new URL(supabaseUrl);
   const wss = `wss://${supabase.host}`;
+  const livekit = liveKitSources();
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
@@ -18,7 +29,7 @@ function contentSecurityPolicy(nonce: string, supabaseUrl: string) {
     `img-src 'self' blob: data: ${supabase.origin}`,
     `media-src 'self' blob: ${supabase.origin}`,
     "font-src 'self'",
-    `connect-src 'self' ${supabase.origin} ${wss}`,
+    `connect-src 'self' ${supabase.origin} ${wss}${livekit ? ` ${livekit}` : ""}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",

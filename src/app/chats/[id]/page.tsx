@@ -28,6 +28,7 @@ export default async function ChatPage({ params }: PageProps<"/chats/[id]">) {
       myId={me.userId}
       other={{ name: match.nickname, photo: match.photo }}
       locked={match.iMove === "them"}
+      opened={match.iMove === "open"}
       rule={moveRule(match.iMove, match.nickname, match.deadline)}
       watermark={`${profile?.nickname ?? "you"} · ${code}`}
       initial={messages}

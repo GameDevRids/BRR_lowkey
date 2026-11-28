@@ -4,6 +4,7 @@
 import type { RealtimePostgresInsertPayload } from "@supabase/supabase-js";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCall } from "@/components/call-provider";
 import type { ChatMessage } from "@/lib/chat";
 import { browserClient } from "@/lib/supabase/browser";
 import { openOnce, refreshMessages, sendText, sendVoice, voiceUrl, type Opened } from "./actions";
@@ -19,6 +20,7 @@ const BACK = "M15 5l-7 7 7 7";
 const MIC = "M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3";
 const UP = "M12 19V5M6 11l6-6 6 6";
 const STOP = "M7 7h10v10H7z";
+const PHONE = "M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z";
 
 const hoursLeft = (iso: string) => Math.max(1, Math.ceil((Date.parse(iso) - Date.now()) / 3_600_000));
 const secs = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.round((ms % 60000) / 1000)).padStart(2, "0")}`;
@@ -44,6 +46,7 @@ export function Chat(props: {
   myId: string;
   other: { name: string; photo: string | null };
   locked: boolean;
+  opened: boolean;
   rule: string;
   watermark: string;
   initial: ChatMessage[];
@@ -63,6 +66,9 @@ export function Chat(props: {
 
   // Locked until the other person (the first mover) sends something.
   const locked = props.locked && !messages.some((m) => m.sender !== myId);
+  // Calls open once the conversation has started (the server checks this too).
+  const canCall = props.opened || messages.length > 0;
+  const { call, busy } = useCall();
 
   const refresh = useCallback(async () => setMessages(await refreshMessages(matchId)), [matchId]);
 
@@ -201,6 +207,16 @@ export function Chat(props: {
           </span>
         )}
         <b className="flex-1 truncate">{other.name}</b>
+        <button
+          type="button"
+          onClick={() => call(matchId)}
+          disabled={!canCall || busy}
+          aria-label={canCall ? `Voice call ${other.name}` : "Voice calls open once you've both started chatting"}
+          title={canCall ? undefined : "Calls open once you've both started chatting"}
+          className="btn size-12 rounded-full p-0"
+        >
+          {ic(PHONE)}
+        </button>
       </div>
 
       <div className="flex flex-col gap-2 px-4 pt-2">

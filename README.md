@@ -12,8 +12,9 @@ legal drafts arrive in the hardening phase; this covers what exists so far.
 | 2. Profiles: nickname, photos (EXIF stripped), bio, interests, gender, show me | done |
 | 3. Swiping: deck, college filter, likes and passes, matches, woman-first 24h | done |
 | 4. Chat: realtime text, voice notes, 24h and view-once, cleanup, deterrents | done |
-| 5. Voice calls | next |
-| 6–7. Swiping, chat, voice, safety and admin, hardening | to do |
+| 5. Voice calls (LiveKit, audio only, never recorded) | done |
+| 6. Safety and admin | next |
+| 7. Swiping, chat, voice, safety and admin, hardening | to do |
 
 ## Run locally
 
@@ -107,6 +108,26 @@ Migrations are run by hand. Read each one first.
   the chat hides when the app loses focus, and copy/long-press are disabled.
 - Supabase backups may hold deleted rows for their retention window; the
   privacy policy must say so.
+
+## Voice calls
+
+- WebRTC through LiveKit (Cloud or self-hosted; set `LIVEKIT_URL`, key and
+  secret, or leave them empty to turn calls off). Audio only, never recorded;
+  egress is never used. Audio goes through LiveKit's server, so neither person
+  sees the other's IP address, and no phone numbers are involved.
+- Calls open only in a live, unblocked match where messaging has started (in a
+  woman–man match, after her first message). `start_call` / `answer_call` /
+  `end_call` enforce this; two people calling at once share one call.
+- The browser gets a 10-minute token for one room, microphone only (no camera,
+  screen share, data or room admin). Its identity is just `caller`/`callee` and
+  the nickname, so LiveKit never receives user ids, emails or phone numbers.
+- Incoming calls arrive through RLS-filtered Realtime. Unanswered rings become
+  missed after 45 seconds. Hanging up closes the room for both people.
+- Set the LiveKit webhook to `https://<domain>/api/livekit/webhook`; it is
+  signature-checked and marks calls ended when the room closes.
+- Call metadata (who, when, outcome) is deleted after 30 days. No audio exists.
+- **Check before launch:** which region LiveKit Cloud processes calls in (a
+  cross-border transfer under the DPDP Act), or self-host in Mumbai.
 
 ## Photos
 

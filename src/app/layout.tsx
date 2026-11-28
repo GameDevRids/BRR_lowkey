@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Onest } from "next/font/google";
 import { connection } from "next/server";
+import { CallProvider } from "@/components/call-provider";
 import "./globals.css";
 
 const onest = Onest({ variable: "--font-onest", subsets: ["latin"], weight: ["400", "600", "700"] });
@@ -29,7 +30,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${onest.variable} antialiased`}>
       <body>
-        <div className="app-frame">{children}</div>
+        <CallProvider>
+          <div className="app-frame">{children}</div>
+        </CallProvider>
       </body>
     </html>
   );
