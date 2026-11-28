@@ -23,7 +23,8 @@ export default async function ChatsPage() {
         ) : (
           <ul className="flex flex-col gap-2">
             {matches.map((m) => (
-              <li key={m.matchId} className="glass flex items-center gap-3.5 rounded-box p-3">
+              <li key={m.matchId}>
+                <Link href={`/chats/${m.matchId}`} className="glass flex items-center gap-3.5 rounded-box p-3">
                 {m.photo ? (
                   <img src={m.photo} alt="" className="size-14 flex-none rounded-full object-cover" />
                 ) : (
@@ -38,11 +39,12 @@ export default async function ChatsPage() {
                   <br />
                   <span className="text-[13px] text-mute">{moveRule(m.iMove, m.nickname, m.deadline)}</span>
                 </span>
+                </Link>
               </li>
             ))}
           </ul>
         )}
-        <p className="text-[13px] text-mute">Messaging arrives in the next phase.</p>
+        <p className="text-[13px] text-mute">Messages disappear 24 hours after they&apos;re sent, or after one view.</p>
       </Main>
       <Dock current="/chats" />
     </>

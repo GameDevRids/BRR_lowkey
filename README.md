@@ -11,8 +11,9 @@ legal drafts arrive in the hardening phase; this covers what exists so far.
 | 1. Auth: college email OTP, 18+ check, consents | done |
 | 2. Profiles: nickname, photos (EXIF stripped), bio, interests, gender, show me | done |
 | 3. Swiping: deck, college filter, likes and passes, matches, woman-first 24h | done |
-| 4. Chat | next |
-| 5–7. Swiping, chat, voice, safety and admin, hardening | to do |
+| 4. Chat: realtime text, voice notes, 24h and view-once, cleanup, deterrents | done |
+| 5. Voice calls | next |
+| 6–7. Swiping, chat, voice, safety and admin, hardening | to do |
 
 ## Run locally
 
@@ -40,7 +41,9 @@ Migrations are run by hand. Read each one first.
 1. Create the project in **Mumbai (ap-south-1)**.
 2. SQL editor: run each file in `supabase/migrations/` in order (0001, 0002, …), then
    `supabase/seed.sql` (fake `.test` colleges; replace with the real colleges and
-   domains before launch). 0002 creates the private `photos` Storage bucket.
+   domains before launch). 0002 creates the private `photos` Storage bucket,
+   0004 the private `voice` bucket. Enable the `pg_cron` extension before 0004
+   so it can schedule the sweep (or schedule it yourself afterwards).
 3. **Authentication > Hooks > Before User Created**: Postgres function
    `public.hook_before_user_created`. This rejects sign-ups from outside the three
    colleges even when someone calls Supabase Auth directly.
@@ -52,6 +55,8 @@ Migrations are run by hand. Read each one first.
    but people can call Supabase Auth directly.
 7. **Custom SMTP**: needed for real users (the built-in sender is for testing only).
 8. **Data API > Exposed schemas**: `public` only. Never expose `private`.
+9. **Realtime**: 0004 adds `messages` to the `supabase_realtime` publication.
+   Leave "Allow public access" off for Realtime channels.
 
 ## How access works
 
@@ -77,6 +82,31 @@ Migrations are run by hand. Read each one first.
 - Woman–man matches: the woman moves first within 24 hours. The deadline is
   enforced when matches are read (and when messages are sent, phase 4), and
   `expire_overdue_matches()` marks them expired on a schedule.
+
+## Chat and disappearing messages
+
+- Every message disappears 24 hours after it is sent. A view-once message is
+  deleted for both people the moment the recipient opens it (`open_view_once`
+  returns the content and deletes it in one step), or after 24 hours unopened.
+  Its content is never in the readable `messages` row.
+- Expiry is enforced three ways: RLS hides anything past `expires_at`;
+  `sweep_expired()` deletes rows and queues files (pg_cron every 5 minutes, set
+  up by 0004 if the `pg_cron` extension is enabled); and `GET /api/cron/sweep`
+  (with `Authorization: Bearer $CRON_SECRET`) deletes the queued files from
+  Storage. **Schedule that route every 5 minutes** (Vercel Cron, pg_net, or any
+  scheduler). Until it runs, expired files are unreachable but still stored.
+- Voice notes: recorded in the browser, type checked from the file's bytes,
+  uploaded by the server to the private `voice` bucket only after the send rules
+  pass, played through 60-second signed links.
+- In woman–man matches the man can't send until she has.
+- Realtime delivers new messages through RLS-checked inserts; we don't subscribe
+  to delete events (they aren't filtered). Nothing is stored offline: no service
+  worker cache, no localStorage, `no-store` on every response.
+- Screenshot deterrents only (browsers can't block screenshots, and the app says
+  so): a watermark with the viewer's nickname and a code tied to their account,
+  the chat hides when the app loses focus, and copy/long-press are disabled.
+- Supabase backups may hold deleted rows for their retention window; the
+  privacy policy must say so.
 
 ## Photos
 

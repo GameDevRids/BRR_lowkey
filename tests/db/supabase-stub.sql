@@ -31,6 +31,9 @@ create table storage.buckets (
   allowed_mime_types text[]
 );
 
+-- Not stubbed on purpose: the supabase_realtime publication and the cron
+-- schema. Migrations must skip them cleanly when they are missing.
+
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(
     coalesce(current_setting('request.jwt.claim.sub', true),
