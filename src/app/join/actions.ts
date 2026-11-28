@@ -69,7 +69,7 @@ export async function verifyCode(_: FormState, form: FormData): Promise<FormStat
 
   store.delete({ name: PENDING, path: "/join" });
   const { account } = await getMyAccount();
-  redirect(homeFor(account?.status));
+  redirect(homeFor(account));
 }
 
 export async function hasPendingEmail(): Promise<boolean> {

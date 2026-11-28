@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Dock } from "@/components/dock";
 import { Header, Main } from "@/components/ui";
-import { requireStatus } from "@/lib/account";
+import { requireAccount } from "@/lib/account";
 
 export default async function SafetyPage() {
-  await requireStatus("active");
+  await requireAccount("member");
   return (
     <>
       <Header />

@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const SIGNED_IN_ONLY = ["/home", "/onboarding", "/locked", "/chats", "/games", "/safety"];
+const SIGNED_IN_ONLY = ["/home", "/onboarding", "/locked", "/profile", "/chats", "/games", "/safety"];
 const SIGNED_OUT_ONLY = ["/join"];
 
 function contentSecurityPolicy(nonce: string, supabaseUrl: string) {

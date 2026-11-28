@@ -9,8 +9,9 @@ legal drafts arrive in the hardening phase; this covers what exists so far.
 | Phase | State |
 |---|---|
 | 1. Auth: college email OTP, 18+ check, consents | done |
-| 2. Profiles | next |
-| 3–7. Swiping, chat, voice, safety and admin, hardening | to do |
+| 2. Profiles: nickname, photos (EXIF stripped), bio, interests, gender, show me | done |
+| 3. Swiping | next |
+| 4–7. Swiping, chat, voice, safety and admin, hardening | to do |
 
 ## Run locally
 
@@ -36,8 +37,9 @@ revokes and RLS policies work.
 Migrations are run by hand. Read each one first.
 
 1. Create the project in **Mumbai (ap-south-1)**.
-2. SQL editor: run `supabase/migrations/0001_auth_foundation.sql`, then `supabase/seed.sql`
-   (fake `.test` colleges; replace with the real colleges and domains before launch).
+2. SQL editor: run each file in `supabase/migrations/` in order (0001, 0002, …), then
+   `supabase/seed.sql` (fake `.test` colleges; replace with the real colleges and
+   domains before launch). 0002 creates the private `photos` Storage bucket.
 3. **Authentication > Hooks > Before User Created**: Postgres function
    `public.hook_before_user_created`. This rejects sign-ups from outside the three
    colleges even when someone calls Supabase Auth directly.
@@ -57,8 +59,21 @@ Migrations are run by hand. Read each one first.
 - Private data (date of birth, account status, banned-email hashes, audit log,
   rate limits) lives in the `private` schema, which the Data API cannot reach.
 - Users act only through `security definer` functions that check `auth.uid()`.
-- The service-role key is used only for two server-only functions:
-  `rate_limit_hit` and `signup_college`.
+- The service-role key is used only on the server: for the server-only functions
+  (`rate_limit_hit`, `signup_college`, `register_photo`, `media_deleted`) and for
+  Storage uploads, deletes and signed URLs.
+
+## Photos
+
+- Uploads go to a Server Action, never straight to Storage. `sharp` decodes the
+  file (type taken from its content, not its name), applies the EXIF rotation,
+  re-encodes to WebP at most 1440px, and drops all metadata: EXIF, GPS, camera
+  serial, XMP, IPTC and ICC. `src/lib/images.test.ts` proves it.
+- The `photos` bucket is private with no Storage policies, so users can't list,
+  read or write it. The server signs URLs for 120 seconds, only for photos the
+  user is allowed to see.
+- Deleted photos are queued in `private.media_deletions`; the server removes the
+  file at once and a scheduled sweep (phase 4) retries failures.
 - Rate-limit keys are HMAC hashes, never raw emails or IPs. The email between the
   two sign-in steps sits in an httpOnly cookie, never in a URL.
 - Every page renders per request with a fresh CSP nonce; responses are `no-store`.

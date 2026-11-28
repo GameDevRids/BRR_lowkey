@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Header, Hero, Main } from "@/components/ui";
-import { requireStatus } from "@/lib/account";
+import { requireAccount } from "@/lib/account";
 import { signOut } from "../join/actions";
 
 export default async function LockedPage() {
-  await requireStatus("age_locked");
+  await requireAccount("age_locked");
   return (
     <>
       <Header />

@@ -1,9 +1,9 @@
 import { Header, Main } from "@/components/ui";
-import { requireStatus } from "@/lib/account";
+import { requireAccount } from "@/lib/account";
 import { OnboardingForm } from "./form";
 
 export default async function OnboardingPage() {
-  const account = await requireStatus("pending");
+  const account = await requireAccount("pending");
   return (
     <>
       <Header />

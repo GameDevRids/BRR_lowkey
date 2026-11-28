@@ -42,7 +42,7 @@ export async function completeOnboarding(_: OnboardingState, form: FormData): Pr
   switch (data) {
     case "ok":
     case "already_done":
-      redirect("/home");
+      redirect("/profile/setup");
     case "under_18":
     case "age_locked":
       redirect("/locked");

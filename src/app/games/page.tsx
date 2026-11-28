@@ -1,6 +1,6 @@
 import { Dock } from "@/components/dock";
 import { Header, Main } from "@/components/ui";
-import { requireStatus } from "@/lib/account";
+import { requireAccount } from "@/lib/account";
 
 const GAMES = [
   ["This or that", "Pick sides and compare answers."],
@@ -9,7 +9,7 @@ const GAMES = [
 ] as const;
 
 export default async function GamesPage() {
-  await requireStatus("active");
+  await requireAccount("member");
   return (
     <>
       <Header />

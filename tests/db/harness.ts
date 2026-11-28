@@ -45,6 +45,11 @@ export async function as<T>(db: Db, role: Role, userId: string | null, fn: (tx: 
   }
 }
 
+/** Postgres array literal for a query parameter (PGlite doesn't serialise JS arrays for these). */
+export function pgArray(items: string[]): string {
+  return `{${items.map((s) => `"${s.replace(/["\\]/g, "\\$&")}"`).join(",")}}`;
+}
+
 /** Resolves with the Postgres error message, or fails if no error was thrown. */
 export async function errorOf(p: Promise<unknown>): Promise<string> {
   try {

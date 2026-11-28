@@ -20,6 +20,10 @@ const nextConfig: NextConfig = {
   // want a server or shared cache holding another person's data.
   cacheComponents: false,
   poweredByHeader: false,
+  experimental: {
+    // Photos are up to 8 MB before re-encoding. Every other action stays small.
+    serverActions: { bodySizeLimit: "9mb" },
+  },
   reactStrictMode: true,
   turbopack: {
     rules: {

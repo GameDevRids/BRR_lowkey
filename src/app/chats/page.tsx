@@ -1,9 +1,9 @@
 import { Dock } from "@/components/dock";
 import { Header, Main } from "@/components/ui";
-import { requireStatus } from "@/lib/account";
+import { requireAccount } from "@/lib/account";
 
 export default async function ChatsPage() {
-  await requireStatus("active");
+  await requireAccount("member");
   return (
     <>
       <Header />

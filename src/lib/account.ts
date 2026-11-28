@@ -8,6 +8,7 @@ export type MyAccount = {
   status: AccountStatus;
   college_name: string;
   age: number | null;
+  profile_complete: boolean;
 };
 
 /**
@@ -15,20 +16,25 @@ export type MyAccount = {
  * session exists but there is no usable account (should not happen; the
  * database creates one for every allowed sign-up).
  */
-export async function getMyAccount(): Promise<{ signedIn: boolean; account: MyAccount | null }> {
+export async function getMyAccount(): Promise<{ signedIn: boolean; account: MyAccount | null; userId: string | null }> {
   const supabase = await userClient();
   const { data: claims } = await supabase.auth.getClaims();
-  if (!claims?.claims?.sub) return { signedIn: false, account: null };
+  const userId = claims?.claims?.sub ?? null;
+  if (!userId) return { signedIn: false, account: null, userId: null };
   const { data, error } = await supabase.rpc("my_account").maybeSingle<MyAccount>();
-  if (error || !data) return { signedIn: true, account: null };
-  return { signedIn: true, account: { status: data.status, college_name: data.college_name, age: data.age } };
+  if (error || !data) return { signedIn: true, account: null, userId };
+  return {
+    signedIn: true,
+    userId,
+    account: { status: data.status, college_name: data.college_name, age: data.age, profile_complete: data.profile_complete },
+  };
 }
 
 /** Where a signed-in user in this state belongs. */
-export function homeFor(status: AccountStatus | undefined): string {
-  switch (status) {
+export function homeFor(account: Pick<MyAccount, "status" | "profile_complete"> | null | undefined): string {
+  switch (account?.status) {
     case "active":
-      return "/home";
+      return account.profile_complete ? "/home" : "/profile/setup";
     case "pending":
       return "/onboarding";
     case "age_locked":
@@ -39,10 +45,21 @@ export function homeFor(status: AccountStatus | undefined): string {
   }
 }
 
-/** Use at the top of a page: sends the user to the right place unless their status is allowed. */
-export async function requireStatus(...allowed: AccountStatus[]): Promise<MyAccount> {
-  const { signedIn, account } = await getMyAccount();
-  if (!signedIn) redirect("/join");
-  if (!account || !allowed.includes(account.status)) redirect(homeFor(account?.status));
-  return account;
+type Need = "pending" | "age_locked" | "setup" | "member";
+
+/**
+ * Use at the top of a page. Redirects unless the user is in the given state:
+ * "setup" = active, profile may be unfinished; "member" = active with a complete profile.
+ */
+export async function requireAccount(need: Need): Promise<MyAccount & { userId: string }> {
+  const { signedIn, account, userId } = await getMyAccount();
+  if (!signedIn || !userId) redirect("/join");
+  const ok =
+    account &&
+    ((need === "pending" && account.status === "pending") ||
+      (need === "age_locked" && account.status === "age_locked") ||
+      (need === "setup" && account.status === "active") ||
+      (need === "member" && account.status === "active" && account.profile_complete));
+  if (!ok) redirect(homeFor(account));
+  return { ...account, userId };
 }

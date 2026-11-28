@@ -22,6 +22,15 @@ create table auth.users (
   created_at timestamptz not null default now()
 );
 
+create schema storage;
+create table storage.buckets (
+  id text primary key,
+  name text not null,
+  public boolean default false,
+  file_size_limit bigint,
+  allowed_mime_types text[]
+);
+
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(
     coalesce(current_setting('request.jwt.claim.sub', true),

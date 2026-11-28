@@ -1,23 +1,26 @@
+import Link from "next/link";
 import { Dock } from "@/components/dock";
 import { Header, Main } from "@/components/ui";
-import { requireStatus } from "@/lib/account";
-import { signOut } from "../join/actions";
+import { requireAccount } from "@/lib/account";
 
 export default async function HomePage() {
-  const account = await requireStatus("active");
+  const account = await requireAccount("member");
   return (
     <>
-      <Header right={<span className="tag">{account.college_name}</span>} />
+      <Header
+        right={
+          <Link className="tag" href="/profile">
+            My profile
+          </Link>
+        }
+      />
       <Main>
         <div className="box">
           <h2 className="text-[28px]">You&apos;re in.</h2>
           <p className="text-mute">
-            Your college email is verified. Next you&apos;ll set up your profile, then start swiping.
+            Verified at {account.college_name}. Swiping arrives in the next phase.
           </p>
         </div>
-        <form action={signOut}>
-          <button className="btn w-full">Sign out</button>
-        </form>
       </Main>
       <Dock current="/home" />
     </>
