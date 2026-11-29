@@ -25,7 +25,7 @@ const AUTHENTICATED_ALLOWED = [
 // Functions only the server (service role) may call.
 const SERVICE_ONLY = [
   "add_evidence_file", "call_room_finished", "expire_overdue_matches", "file_public_grievance", "grievance_status",
-  "media_deleted", "rate_limit_hit", "register_photo", "register_voice_message", "signup_college", "sweep_expired",
+  "media_deleted", "open_signup_until", "rate_limit_hit", "register_photo", "register_voice_message", "signup_college", "sweep_expired",
   "voice_send_check",
 ];
 

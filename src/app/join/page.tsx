@@ -1,14 +1,23 @@
 import { Header, Hero, Main, Steps } from "@/components/ui";
+import { openSignupUntil } from "@/lib/open-signup";
+import { istDateTime } from "@/lib/time";
 import { EmailForm } from "./forms";
 
-export default function JoinPage() {
+export default async function JoinPage() {
+  const testingUntil = await openSignupUntil();
   return (
     <>
-      <Header right={<span className="tag">18+ students only</span>} />
+      <Header right={<span className="tag">{testingUntil ? "Testing mode" : "18+ students only"}</span>} />
       <Main>
         <Steps at={1} />
-        <Hero title="Crushes stay on campus.">Dating for verified students of three colleges. 18+ only.</Hero>
-        <EmailForm />
+        {testingUntil ? (
+          <Hero title="Help us test lowkey.">
+            Testing mode: any email works until {istDateTime(testingUntil)}. You must be 18 or over. Test accounts are deleted before launch.
+          </Hero>
+        ) : (
+          <Hero title="Crushes stay on campus.">Dating for verified students of three colleges. 18+ only.</Hero>
+        )}
+        <EmailForm testing={Boolean(testingUntil)} />
       </Main>
     </>
   );

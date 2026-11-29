@@ -8,7 +8,7 @@ export default async function OnboardingPage() {
     <>
       <Header />
       <Main>
-        <OnboardingForm college={account.college_name} />
+        <OnboardingForm college={account.college_name} isTest={account.is_test} />
       </Main>
     </>
   );

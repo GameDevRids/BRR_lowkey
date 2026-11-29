@@ -9,7 +9,7 @@ import { completeOnboarding, type OnboardingState } from "./actions";
 const fmt = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
-export function OnboardingForm({ college }: { college: string }) {
+export function OnboardingForm({ college, isTest = false }: { college: string; isTest?: boolean }) {
   const [state, action, pending] = useActionState<OnboardingState, FormData>(completeOnboarding, {});
   const [step, setStep] = useState<"dob" | "confirm" | "consent">("dob");
   const [dob, setDob] = useState("");
@@ -32,7 +32,9 @@ export function OnboardingForm({ college }: { college: string }) {
 
       {step === "dob" && (
         <>
-          <Hero title="Quick age check.">You&apos;re verified at {college}. lowkey is for people 18 and over.</Hero>
+          <Hero title="Quick age check.">
+            {isTest ? `Testing mode: you're a test account at ${college}.` : `You're verified at ${college}.`} lowkey is for people 18 and over.
+          </Hero>
           <label className="field">
             Date of birth
             <input className="input" type="date" value={dob} max={today} onChange={(e) => setDob(e.target.value)} required />
@@ -75,7 +77,7 @@ export function OnboardingForm({ college }: { college: string }) {
           <div className="box">
             <label className="flex items-center justify-between gap-3.5">
               <span>
-                Use my college email, date of birth and profile to verify me and show me matches.{" "}
+                Use my {isTest ? "" : "college "}email, date of birth and profile to verify me and show me matches.{" "}
                 <Link className="underline" href="/legal/privacy">Privacy notice</Link>
               </span>
               <input className="switch" type="checkbox" name="core" checked={core} onChange={(e) => setCore(e.target.checked)} />

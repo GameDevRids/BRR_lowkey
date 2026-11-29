@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getMyAccount, homeFor } from "@/lib/account";
 import { normalizeEmail } from "@/lib/email";
+import { openSignupUntil } from "@/lib/open-signup";
 import { clientIp, hit, limitKey } from "@/lib/rate-limit";
 import { serviceClient, userClient } from "@/lib/supabase/server";
 
@@ -20,11 +21,13 @@ const codeSchema = z.object({ code: z.string().regex(/^\d{6}$/, "Enter the 6-dig
 export async function requestCode(_: FormState, form: FormData): Promise<FormState> {
   const parsed = emailSchema.safeParse({ email: form.get("email") });
   const email = parsed.success ? normalizeEmail(parsed.data.email) : null;
-  if (!email) return { error: "Enter a valid college email." };
+  if (!email) return { error: "Enter a valid email address." };
 
   const ip = await clientIp();
+  // Testers often share one network, so testing mode allows more codes per IP.
+  const perIp = (await openSignupUntil()) ? 60 : 10;
   const [ipOk, emailOk, emailDayOk] = await Promise.all([
-    hit(limitKey("otp-ip", ip), 10, 3600),
+    hit(limitKey("otp-ip", ip), perIp, 3600),
     hit(limitKey("otp-email", email), 3, 600),
     hit(limitKey("otp-email-day", email), 8, 86400),
   ]);

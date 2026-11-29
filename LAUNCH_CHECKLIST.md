@@ -21,7 +21,8 @@ Supabase project, LiveKit account, email provider or real phones.
 ## 3. Supabase set-up (read each migration, then run 0001 → 0006 in order)
 
 - [ ] Enable `pg_cron` before 0004, or schedule `select count(*) from public.sweep_expired()` every 5 minutes afterwards
-- [ ] Run migrations 0001–0006 and the real seed
+- [ ] Run migrations 0001–0007 and the real seed
+- [ ] Testing mode is OFF and every test account is deleted (docs/TESTING_MODE.md, step 5)
 - [ ] **Auth hook**: Before User Created → `public.hook_before_user_created`; then try signing up with a non-college email and confirm it is refused. **VERIFY the hook's event payload shape** (`event.user.email`) and error format against current Supabase docs
 - [ ] Email sign-in only; phone, anonymous and OAuth providers off
 - [ ] Magic Link template sends `{{ .Token }}` (a code), OTP expiry ≤ 10 minutes

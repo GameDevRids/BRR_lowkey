@@ -10,7 +10,7 @@ export default async function CodePage() {
       <Header />
       <Main>
         <Steps at={1} />
-        <Hero title="Check your inbox.">We sent a 6-digit code to your college email. It expires soon.</Hero>
+        <Hero title="Check your inbox.">We sent a 6-digit code to your email. It expires soon.</Hero>
         <CodeForm />
       </Main>
     </>

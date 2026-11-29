@@ -5,25 +5,27 @@ import { useActionState } from "react";
 import { ErrorText } from "@/components/ui";
 import { requestCode, verifyCode, type FormState } from "./actions";
 
-export function EmailForm() {
+export function EmailForm({ testing = false }: { testing?: boolean }) {
   const [state, action, pending] = useActionState<FormState, FormData>(requestCode, {});
   return (
     <form action={action} className="flex flex-col gap-4">
       <label className="field">
-        College email
+        {testing ? "Email" : "College email"}
         <input
           className="input"
           name="email"
           type="email"
           inputMode="email"
           autoComplete="email"
-          placeholder="you@college.ac.in"
+          placeholder={testing ? "you@example.com" : "you@college.ac.in"}
           required
           maxLength={254}
         />
       </label>
       <p className="text-[13px] text-mute">
-        We send a 6-digit code to check you study at one of the three colleges. Your email is never shown to anyone.
+        {testing
+          ? "We send a 6-digit code to your email. Your email is never shown to anyone."
+          : "We send a 6-digit code to check you study at one of the three colleges. Your email is never shown to anyone."}
       </p>
       <ErrorText>{state.error}</ErrorText>
       <button className="btn-main" disabled={pending}>

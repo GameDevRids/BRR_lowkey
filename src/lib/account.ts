@@ -2,13 +2,15 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { userClient } from "@/lib/supabase/server";
 
-export type AccountStatus = "pending" | "active" | "age_locked" | "banned" | "deleted";
+// test_ended: a testing-mode account after testing mode switched off.
+export type AccountStatus = "pending" | "active" | "age_locked" | "banned" | "deleted" | "test_ended";
 
 export type MyAccount = {
   status: AccountStatus;
   college_name: string;
   age: number | null;
   profile_complete: boolean;
+  is_test: boolean;
 };
 
 /**
@@ -26,7 +28,13 @@ export async function getMyAccount(): Promise<{ signedIn: boolean; account: MyAc
   return {
     signedIn: true,
     userId,
-    account: { status: data.status, college_name: data.college_name, age: data.age, profile_complete: data.profile_complete },
+    account: {
+      status: data.status,
+      college_name: data.college_name,
+      age: data.age,
+      profile_complete: data.profile_complete,
+      is_test: data.is_test,
+    },
   };
 }
 
