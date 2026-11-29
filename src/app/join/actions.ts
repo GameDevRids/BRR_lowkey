@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getMyAccount, homeFor } from "@/lib/account";
 import { normalizeEmail } from "@/lib/email";
-import { openSignupUntil } from "@/lib/open-signup";
 import { clientIp, hit, limitKey } from "@/lib/rate-limit";
 import { serviceClient, userClient } from "@/lib/supabase/server";
 
@@ -24,10 +23,10 @@ export async function requestCode(_: FormState, form: FormData): Promise<FormSta
   if (!email) return { error: "Enter a valid email address." };
 
   const ip = await clientIp();
-  // Testers often share one network, so testing mode allows more codes per IP.
-  const perIp = (await openSignupUntil()) ? 60 : 10;
   const [ipOk, emailOk, emailDayOk] = await Promise.all([
-    hit(limitKey("otp-ip", ip), perIp, 3600),
+    // A whole campus can share one Wi-Fi address, so the IP limit is loose; the
+    // per-email limits are what protect each inbox.
+    hit(limitKey("otp-ip", ip), 300, 3600),
     hit(limitKey("otp-email", email), 3, 600),
     hit(limitKey("otp-email-day", email), 8, 86400),
   ]);
@@ -61,7 +60,7 @@ export async function verifyCode(_: FormState, form: FormData): Promise<FormStat
 
   const ip = await clientIp();
   const [ipOk, emailOk] = await Promise.all([
-    hit(limitKey("verify-ip", ip), 30, 3600),
+    hit(limitKey("verify-ip", ip), 1000, 3600), // shared campus Wi-Fi, as above
     hit(limitKey("verify-email", email), 5, 600),
   ]);
   if (!ipOk || !emailOk) return { error: "Too many tries. Ask for a new code in a few minutes." };

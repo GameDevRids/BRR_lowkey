@@ -1,3 +1,4 @@
+import { Logo } from "@/components/logo";
 import { Header, Hero, Main, Steps } from "@/components/ui";
 import { openSignupUntil } from "@/lib/open-signup";
 import { istDateTime } from "@/lib/time";
@@ -10,6 +11,9 @@ export default async function JoinPage() {
       <Header right={<span className="tag">{testingUntil ? "Testing mode" : "18+ students only"}</span>} />
       <Main>
         <Steps at={1} />
+        <div className="pt-6">
+          <Logo size={96} />
+        </div>
         {testingUntil ? (
           <Hero title="Help us test lowkey.">
             Testing mode: any email works until {istDateTime(testingUntil)}. You must be 18 or over. Test accounts are deleted before launch.

@@ -9,7 +9,6 @@ before launch. **Off by default.** It switches itself off at the end time.
 | Any other email | Joins your chosen college as a **test account** | Refused |
 | Existing test accounts | Use the app normally | Locked out and hidden at once |
 | 18+ check, bans, reports, blocks, privacy rules | Unchanged | Unchanged |
-| Codes per network (IP) per hour | 60 | 10 |
 | `/join` | "Testing mode" label, wording for any email | Normal |
 
 Test accounts can see and match with real college accounts while the mode is
@@ -18,8 +17,8 @@ people you trust, and delete test accounts before real students join.
 
 ## 1. Run the migration
 
-Read `supabase/migrations/0007_open_signup.sql`, then run it in the Supabase
-SQL editor (after 0001–0006).
+Read `supabase/migrations/0008_open_signup.sql`, then run it in the Supabase
+SQL editor (after 0001–0007).
 
 ## 2. Make sign-in codes reach any address (custom SMTP)
 

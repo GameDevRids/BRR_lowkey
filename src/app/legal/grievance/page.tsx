@@ -39,7 +39,7 @@ export default function GrievancePage() {
             ) : null}
           </p>
           <p className="text-[13px] text-mute">
-            We acknowledge complaints within 24 hours and aim to resolve them within 15 days. Complaints about intimate, nude or morphed images
+            We acknowledge complaints within 24 hours and resolve them within 7 days, or within 36 hours when you ask us to remove content. Complaints about intimate, nude or morphed images
             of you are acted on within 2 hours. Government and court orders are acted on within 3 hours. (Timelines to be verified against the
             current IT Rules before launch.)
           </p>

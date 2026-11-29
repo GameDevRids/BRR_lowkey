@@ -1,4 +1,4 @@
--- lowkey 0007: temporary "open signup" testing mode (OFF by default)
+-- lowkey 0008: temporary "open signup" testing mode (OFF by default)
 --
 -- While private.settings.open_signup_until is in the future, any email can
 -- sign up. Non-college emails join test_college_id and are flagged is_test.

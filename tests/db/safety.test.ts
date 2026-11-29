@@ -240,6 +240,34 @@ describe("export and deletion", () => {
     expect(text).not.toContain(W.id);
   });
 
+  it("an age-locked person can delete their account but not sign up again with the same email", async () => {
+    const TEEN: P = { id: "00000000-0000-4000-8000-0000000000f7", email: "teen@riverside.test", gender: "woman", showMe: ["man"] };
+    await createAuthUser(db, TEEN.id, TEEN.email);
+    expect(await rpc(TEEN, "public.complete_onboarding($1::date, true, true, 'v1')", [istDateOffset(16)])).toBe("under_18");
+    expect(await rpc(TEEN, "public.prepare_account_deletion()")).toEqual({ result: "ok" });
+    await db.query("delete from auth.users where id = $1", [TEEN.id]);
+    const hook = await as(db, "supabase_auth_admin", null, (tx) =>
+      tx.query<{ r: { error?: unknown } }>("select public.hook_before_user_created($1::jsonb) as r", [JSON.stringify({ user: { email: "Teen+again@riverside.test" } })]),
+    );
+    expect(hook.rows[0].r.error).toBeTruthy();
+    // An ordinary deletion leaves the email free to join again.
+    expect(await rpc(X, "public.prepare_account_deletion()")).toEqual({ result: "ok" });
+    expect((await db.query("select reason from private.ban_hashes")).rows).toEqual([{ reason: "age_locked" }]);
+  });
+
+  it("complaint deadlines follow the 2026 IT Rules: 7 days general, 36 hours for content and reports", async () => {
+    const { rows } = await db.query<{ category: string; resolve_hours: number }>(
+      "select category, resolve_hours from private.deadlines where category in ('content', 'report', 'account', 'other', 'ncii') order by category",
+    );
+    expect(rows).toEqual([
+      { category: "account", resolve_hours: 168 },
+      { category: "content", resolve_hours: 36 },
+      { category: "ncii", resolve_hours: 2 },
+      { category: "other", resolve_hours: 168 },
+      { category: "report", resolve_hours: 36 },
+    ]);
+  });
+
   it("deletion withdraws consent, queues files, ends calls, and the cascade removes the rest", async () => {
     await rpc(M, "public.start_call($1)", [match]);
     await rpc(W, "public.report_user($1, 'harassment', '')", [M.id]);

@@ -18,15 +18,18 @@ Supabase project, LiveKit account, email provider or real phones.
 - [ ] Permission from the colleges to use their names (and whether they want to be involved)
 - [ ] Remove the fake `.test` domains from the production database
 
-## 3. Supabase set-up (read each migration, then run 0001 → 0006 in order)
+## 3. Supabase set-up (read each migration, then run 0001 → 0007 in order)
 
 - [ ] Enable `pg_cron` before 0004, or schedule `select count(*) from public.sweep_expired()` every 5 minutes afterwards
-- [ ] Run migrations 0001–0007 and the real seed
+- [ ] Run migrations 0001–0008 and the real seed
 - [ ] Testing mode is OFF and every test account is deleted (docs/TESTING_MODE.md, step 5)
 - [ ] **Auth hook**: Before User Created → `public.hook_before_user_created`; then try signing up with a non-college email and confirm it is refused. **VERIFY the hook's event payload shape** (`event.user.email`) and error format against current Supabase docs
 - [ ] Email sign-in only; phone, anonymous and OAuth providers off
 - [ ] Magic Link template sends `{{ .Token }}` (a code), OTP expiry ≤ 10 minutes
-- [ ] Auth rate limits tightened
+- [ ] **Email OTP length is 6 digits** (the sign-in form accepts exactly 6)
+- [ ] Auth rate limits tightened per person, but check the **project-wide email-sending limit per hour** (custom SMTP) can cover launch-day sign-ups
+- [ ] Sign-in calls reach Supabase Auth from the server, so Supabase's per-IP auth limits see the host's IP, not the student's. **VERIFY** how Supabase treats server-side calls (forwarded client IP or a raised limit) before launch, or everyone may be throttled together
+- [ ] After 0007: open the deck on the real project once (proves `get_deck` is VOLATILE; it fails in PostgREST's read-only transaction otherwise)
 - [ ] Custom SMTP configured
 - [ ] Data API exposes `public` only
 - [ ] Realtime: confirm `messages` and `calls` are in `supabase_realtime`; confirm Realtime enforces RLS for postgres_changes (two test accounts: one must not receive the other's messages)
@@ -37,7 +40,9 @@ Supabase project, LiveKit account, email provider or real phones.
 ## 4. Environment and scheduling
 
 - [ ] All variables in `.env.example` set in the host; secrets only server-side; new random values for `RATE_LIMIT_SECRET` and `CRON_SECRET`
-- [ ] Schedule `GET /api/cron/sweep` every 5 minutes with `Authorization: Bearer $CRON_SECRET`; confirm expired voice files disappear from Storage
+- [ ] Schedule `GET /api/cron/sweep` every 5 minutes with `Authorization: Bearer $CRON_SECRET`: the Vercel project is on a personal (Hobby) account, where cron runs at most daily, so run `scripts/schedule-sweep.sql` in Supabase (pg_cron + pg_net). Confirm expired voice files disappear from Storage
+- [ ] Vercel Hobby is for non-commercial use only: move to Pro (or another host) before a public launch
+- [ ] Functions run in Mumbai: `vercel.json` sets `bom1`; confirm it in the deployment's function region
 - [ ] LiveKit webhook → `https://<domain>/api/livekit/webhook`; confirm calls are marked ended
 - [ ] Grievance officer name, email and address set (`GRIEVANCE_OFFICER_*`)
 - [ ] Turn off any hosting/Supabase log features that store request bodies; review what request logs contain
@@ -68,7 +73,7 @@ Supabase project, LiveKit account, email provider or real phones.
 
 ## 7. Legal (with an Indian lawyer)
 
-- [ ] **Verify the IT (Intermediary Guidelines) Amendment Rules 2026** from the Gazette: 3-hour government/court order and 2-hour intimate-image timelines; any change to grievance acknowledgement (24 h) and resolution (15 days) periods
+- [ ] **Verify the IT (Intermediary Guidelines) Amendment Rules 2026** from the Gazette: 3-hour government/court order and 2-hour intimate-image timelines; grievance acknowledgement (24 h), resolution (7 days, was 15) and content-removal complaints (36 h, was 72), now in 0007
 - [ ] **Verify DPDP Rules 2025**: commencement dates (most duties from 13 May 2027), Rule 7 breach timelines, rights-request response period, notice contents, consent record-keeping, one-year log retention
 - [ ] CERT-In 2022 directions: 6-hour incident reporting; 180-day log retention in India; which logs are in scope
 - [ ] Is lowkey a "significant social media intermediary" (user threshold)? If ever, extra officers and duties apply

@@ -73,6 +73,17 @@ describe("database-wide grant audit", () => {
     }
   });
 
+  // PostgREST runs STABLE/IMMUTABLE functions in a read-only transaction, so a
+  // function that writes (even just a rate-limit row) must be VOLATILE.
+  it("no STABLE or IMMUTABLE function writes anything", async () => {
+    const { rows } = await db.query<{ f: string }>(
+      `select n.nspname || '.' || p.proname as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname in ('public', 'private') and p.provolatile <> 'v'
+         and p.prosrc ~* '(\\minsert\\s+into|\\mupdate\\s+(public|private)\\.|\\mdelete\\s+from|user_rate_limit|rate_limit_hit|private\\.audit\\()'`,
+    );
+    expect(rows).toEqual([]);
+  });
+
   it("every SECURITY DEFINER function pins an empty search_path", async () => {
     const { rows } = await db.query<{ f: string }>(
       `select n.nspname || '.' || p.proname as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
