@@ -12,7 +12,13 @@ export const metadata: Metadata = {
   description: "Dating for verified students of three colleges. 18+ only.",
   applicationName: "lowkey",
   appleWebApp: { capable: true, title: "lowkey", statusBarStyle: "black-translucent" },
-  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
+    ],
+    apple: "/apple-touch-icon.png",
+  },
   robots: { index: false, follow: false },
 };
 

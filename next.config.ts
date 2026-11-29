@@ -43,7 +43,7 @@ const nextConfig: NextConfig = {
       // Pages and data must never be stored by browsers, proxies or the service worker.
       // Only hashed build assets, icons and the manifest may be cached.
       {
-        source: "/((?!_next/static|icon|apple-touch-icon|manifest.webmanifest).*)",
+        source: "/((?!_next/static|icon|favicon|logo\.svg|apple-touch-icon|manifest.webmanifest).*)",
         headers: [{ key: "Cache-Control", value: "no-store" }],
       },
     ];
