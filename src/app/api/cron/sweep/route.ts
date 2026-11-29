@@ -9,10 +9,10 @@ import { serviceClient } from "@/lib/supabase/server";
  * own; this route is what removes the files from Storage.
  */
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET ?? "";
-  const given = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
-  const ok =
-    secret.length >= 32 && given.length === secret.length && timingSafeEqual(Buffer.from(given), Buffer.from(secret));
+  const secret = Buffer.from(process.env.CRON_SECRET ?? "");
+  const given = Buffer.from(request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "");
+  // Compare byte lengths: timingSafeEqual throws (a 500) on a non-ASCII header of the same character length.
+  const ok = secret.length >= 32 && given.length === secret.length && timingSafeEqual(given, secret);
   if (!ok) return new Response("Not found", { status: 404 });
 
   const { data, error } = await serviceClient().rpc("sweep_expired");

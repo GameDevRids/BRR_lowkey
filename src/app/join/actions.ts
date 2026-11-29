@@ -24,7 +24,9 @@ export async function requestCode(_: FormState, form: FormData): Promise<FormSta
 
   const ip = await clientIp();
   const [ipOk, emailOk, emailDayOk] = await Promise.all([
-    hit(limitKey("otp-ip", ip), 10, 3600),
+    // A whole campus can share one Wi-Fi address, so the IP limit is loose; the
+    // per-email limits are what protect each inbox.
+    hit(limitKey("otp-ip", ip), 300, 3600),
     hit(limitKey("otp-email", email), 3, 600),
     hit(limitKey("otp-email-day", email), 8, 86400),
   ]);
@@ -58,7 +60,7 @@ export async function verifyCode(_: FormState, form: FormData): Promise<FormStat
 
   const ip = await clientIp();
   const [ipOk, emailOk] = await Promise.all([
-    hit(limitKey("verify-ip", ip), 30, 3600),
+    hit(limitKey("verify-ip", ip), 1000, 3600), // shared campus Wi-Fi, as above
     hit(limitKey("verify-email", email), 5, 600),
   ]);
   if (!ipOk || !emailOk) return { error: "Too many tries. Ask for a new code in a few minutes." };

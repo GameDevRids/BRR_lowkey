@@ -94,7 +94,9 @@ export async function endCall(callId: string): Promise<void> {
   const c = id.safeParse(callId);
   if (!c.success) return;
   const supabase = await session();
-  await supabase.rpc("end_call", { p_call: c.data });
+  // end_call returns null unless the caller is in this call: only they may close its room.
+  const { data: status } = await supabase.rpc("end_call", { p_call: c.data });
+  if (status === null) return;
   const cfg = liveKitConfig();
   if (cfg) await closeRoom(cfg, c.data);
 }

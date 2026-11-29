@@ -36,34 +36,54 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const room = useRef<Room | null>(null);
   const audioBox = useRef<HTMLDivElement>(null);
   const activeId = useRef<string | null>(null);
+  // A start or answer request is on its way: ignores double taps.
+  const pending = useRef(false);
+  // The browser blocked call audio until the person taps (iOS Safari, some Android).
+  const [needsTap, setNeedsTap] = useState(false);
 
   const hangUp = useCallback(async (notifyServer = true) => {
     const id = activeId.current;
     activeId.current = null;
-    room.current?.disconnect();
+    const r = room.current;
     room.current = null;
+    void r?.disconnect(); // also stops the microphone track
     audioBox.current?.replaceChildren();
     setActive(null);
+    setNeedsTap(false);
     if (notifyServer && id) await endCall(id);
   }, []);
 
   const join = useCallback(
     async (j: CallJoin) => {
+      pending.current = false;
       if (!j.ok) return setError(j.error);
+      if (activeId.current) return;
       activeId.current = j.callId;
+      setIncoming((i) => (i?.callId === j.callId ? null : i));
       setActive({ callId: j.callId, name: j.name, photo: j.photo, phase: "connecting", since: null, muted: false });
+      // Hanging up while this is still connecting makes the room stale; drop it
+      // so the microphone is never left on with no call on screen.
+      const stale = (r: Room) => activeId.current !== j.callId || room.current !== r;
       try {
         const { Room, RoomEvent, Track } = await import("livekit-client");
+        if (activeId.current !== j.callId) return;
         const r = new Room({ adaptiveStream: false, dynacast: false });
         room.current = r;
         r.on(RoomEvent.TrackSubscribed, (track) => {
           if (track.kind === Track.Kind.Audio) audioBox.current?.append(track.attach());
         });
+        r.on(RoomEvent.AudioPlaybackStatusChanged, () => setNeedsTap(!r.canPlaybackAudio));
         r.on(RoomEvent.ParticipantConnected, () => setActive((a) => a && { ...a, phase: "connected", since: Date.now() }));
         r.on(RoomEvent.ParticipantDisconnected, () => void hangUp());
         r.on(RoomEvent.Disconnected, () => void hangUp(false));
         await r.connect(j.url, j.token);
-        await r.localParticipant.setMicrophoneEnabled(true);
+        if (stale(r)) return void r.disconnect();
+        const mic = await r.localParticipant.setMicrophoneEnabled(true);
+        if (stale(r)) {
+          mic?.track?.stop();
+          return void r.disconnect();
+        }
+        if (!r.canPlaybackAudio) setNeedsTap(true);
         const someoneHere = r.remoteParticipants.size > 0;
         setActive((a) => a && { ...a, phase: someoneHere ? "connected" : "ringing", since: someoneHere ? Date.now() : null });
         if (!someoneHere) {
@@ -72,6 +92,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
           }, RING_MS);
         }
       } catch {
+        if (activeId.current !== j.callId) return; // already hung up
         setError("Couldn't connect the call. Check your microphone permission and connection.");
         await hangUp();
       }
@@ -81,9 +102,10 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
   const call = useCallback(
     (matchId: string) => {
-      if (activeId.current) return;
+      if (activeId.current || pending.current) return;
+      pending.current = true;
       setError("");
-      void startCall(matchId).then(join);
+      void startCall(matchId).then(join, () => (pending.current = false));
     },
     [join],
   );
@@ -105,7 +127,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         .channel(`calls:${me}`)
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "calls", filter: `callee=eq.${me}` }, async (p: RealtimePostgresChangesPayload<CallRow>) => {
           const row = p.new as CallRow;
-          if (row.status !== "ringing" || activeId.current) return;
+          if (row.status !== "ringing" || activeId.current || pending.current) return;
           const who = await incomingCaller(row.id);
           if (who) setIncoming({ callId: row.id, ...who });
         })
@@ -172,9 +194,11 @@ export function CallProvider({ children }: { children: ReactNode }) {
               className="btn-alt"
               autoFocus
               onClick={() => {
+                if (pending.current) return;
+                pending.current = true;
                 const id = incoming.callId;
                 setIncoming(null);
-                void answerCall(id).then(join);
+                void answerCall(id).then(join, () => (pending.current = false));
               }}
             >
               Answer
@@ -203,6 +227,11 @@ export function CallProvider({ children }: { children: ReactNode }) {
               {active.phase === "connecting" ? "Connecting…" : active.phase === "ringing" ? "Ringing…" : fmt(now - (active.since ?? now))}
             </p>
             <p className="text-[13px] text-mute">Calls are never recorded. Phone numbers are never shared.</p>
+            {needsTap && (
+              <button type="button" className="btn-alt" onClick={() => void room.current?.startAudio().then(() => setNeedsTap(false))}>
+                Tap to hear {active.name}
+              </button>
+            )}
             <button
               type="button"
               aria-pressed={active.muted}

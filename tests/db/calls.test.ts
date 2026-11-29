@@ -58,6 +58,9 @@ describe("starting a call", () => {
     const a = await start(M);
     const b = await start(W);
     expect(b).toMatchObject({ result: "ok", call_id: a.call_id, role: "callee" });
+    // The second press answers the ring, so the call doesn't later turn "missed".
+    const { rows } = await db.query<{ status: string }>("select status::text from public.calls");
+    expect(rows).toEqual([{ status: "active" }]);
   });
 });
 

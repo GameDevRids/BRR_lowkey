@@ -23,5 +23,5 @@ like and match with, report evidence, and their safety offline.
 | Admin abuse | Staff roles granted only in SQL, two-factor required in the database, every view and action audited, append-only log | 0006 | A malicious admin with DB owner access |
 | Account takeover | Short-lived OTP, rate limits (ours + Supabase), no passwords | join actions | Compromised college mailbox |
 | Personal data in logs | No logging of bodies; hashed rate-limit keys; counts-only responses | throughout | Hosting/Supabase request logs (review) |
-| Abuse of reports (false intimate-image reports to hide someone) | Hold lifts when dismissed; reports audited | 0006 | Policy question for lawyer |
+| Abuse of reports (false intimate-image reports to hide someone) | Hold lifts when dismissed; reports audited | 0006 | Proposal in AUDIT_2026-11.md; policy question for lawyer |
 | Data breach | Least privilege, short-lived links, breach plan | docs/BREACH_RESPONSE.md | |
