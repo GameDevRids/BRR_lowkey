@@ -1,11 +1,11 @@
 import { Logo } from "@/components/logo";
 import { Header, Hero, Main, Steps } from "@/components/ui";
-import { openSignupUntil } from "@/lib/open-signup";
+import { testSignupUntil } from "@/lib/test-signup";
 import { istDateTime } from "@/lib/time";
-import { EmailForm } from "./forms";
+import { EmailForm, PasswordForms } from "./forms";
 
 export default async function JoinPage() {
-  const testingUntil = await openSignupUntil();
+  const testingUntil = await testSignupUntil();
   return (
     <>
       <Header right={<span className="tag">{testingUntil ? "Testing mode" : "18+ students only"}</span>} />
@@ -21,7 +21,7 @@ export default async function JoinPage() {
         ) : (
           <Hero title="Crushes stay on campus.">Dating for verified students of three colleges. 18+ only.</Hero>
         )}
-        <EmailForm testing={Boolean(testingUntil)} />
+        {testingUntil ? <PasswordForms /> : <EmailForm />}
       </Main>
     </>
   );

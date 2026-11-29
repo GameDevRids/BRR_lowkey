@@ -19,8 +19,8 @@ export async function freshDb(): Promise<Db> {
 }
 
 /** Creates an auth user the way Supabase Auth would (as the superuser). */
-export async function createAuthUser(db: Db, id: string, email: string) {
-  await db.query("insert into auth.users (id, email) values ($1, $2)", [id, email]);
+export async function createAuthUser(db: Db, id: string, email: string, appMetadata: Record<string, unknown> = {}) {
+  await db.query("insert into auth.users (id, email, raw_app_meta_data) values ($1, $2, $3)", [id, email, JSON.stringify(appMetadata)]);
 }
 
 type Role = "anon" | "authenticated" | "service_role" | "supabase_auth_admin";

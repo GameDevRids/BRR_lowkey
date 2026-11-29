@@ -50,7 +50,7 @@ describe("testing mode off (the default)", () => {
 
 describe("testing mode on", () => {
   beforeEach(async () => {
-    await db.exec(snippet("open_signup_on.sql"));
+    await db.exec(snippet("test_signup_on.sql"));
   });
 
   it("lasts 7 days and is visible only to the server", async () => {
@@ -100,13 +100,13 @@ describe("testing mode on", () => {
 
 describe("expiry and switching off", () => {
   beforeEach(async () => {
-    await db.exec(snippet("open_signup_on.sql"));
+    await db.exec(snippet("test_signup_on.sql"));
     await makeMember(TEST, "man", ["woman"]);
     await makeMember(REAL, "woman", ["man"]);
   });
 
   it("switches itself off when the time passes, with no job needed", async () => {
-    await db.query("update private.settings set open_signup_until = now() - interval '1 second'");
+    await db.query("update private.settings set test_signup_until = now() - interval '1 second'");
     expect(await until()).toBeNull();
     expect(await hookAllows(TEST2.email)).toBe(false);
     expect(await errorOf(createAuthUser(db, TEST2.id, TEST2.email))).toMatch(/domain not allowed/);
@@ -120,7 +120,7 @@ describe("expiry and switching off", () => {
   });
 
   it("the off snippet turns it off at once", async () => {
-    await db.exec(snippet("open_signup_off.sql"));
+    await db.exec(snippet("test_signup_off.sql"));
     expect(await until()).toBeNull();
     expect((await account(TEST.id)).status).toBe("test_ended");
   });
@@ -128,7 +128,7 @@ describe("expiry and switching off", () => {
 
 describe("removing test accounts before launch", () => {
   it("preview lists only test accounts; delete removes them, their data and queues their files", async () => {
-    await db.exec(snippet("open_signup_on.sql"));
+    await db.exec(snippet("test_signup_on.sql"));
     await makeMember(TEST, "man", ["woman"]);
     await makeMember(REAL, "woman", ["man"]);
     await as(db, "authenticated", TEST.id, (tx) => tx.query("select public.swipe($1, true)", [REAL.id]));
