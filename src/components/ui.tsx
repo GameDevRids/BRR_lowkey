@@ -3,7 +3,8 @@ import { Logo } from "./logo";
 
 export function Header({ right }: { right?: ReactNode }) {
   return (
-    <header className="flex items-center justify-between px-5 pt-3.5 pb-2">
+    // A translucent bar that stays at the top (below the notch on installed apps).
+    <header className="bar sticky top-0 z-30 flex items-center justify-between px-5 pb-2.5">
       <span className="flex items-center gap-2">
         <Logo size={30} />
         <span className="disp grad-text text-2xl">lowkey</span>

@@ -90,7 +90,7 @@ export function ProfileEditor({ profile, photos, setup }: { profile: Profile | n
           {photos.length < 6 && (
             <form ref={uploadForm} action={upAction} className="contents">
               <label
-                className={`glass grid aspect-[4/5] cursor-pointer place-items-center rounded-[18px] text-center text-[13px] text-mute ${
+                className={`surface grid aspect-[4/5] cursor-pointer place-items-center rounded-[18px] text-center text-[13px] text-mute ${
                   uploading ? "opacity-50" : ""
                 }`}
               >

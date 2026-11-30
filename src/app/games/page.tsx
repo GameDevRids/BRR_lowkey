@@ -29,7 +29,7 @@ export default async function GamesPage({ searchParams }: PageProps<"/games">) {
         ) : (
           <ul className="flex flex-col gap-2">
             {matches.map((m) => (
-              <li key={m.matchId} className="glass flex flex-col gap-2.5 rounded-box p-3.5">
+              <li key={m.matchId} className="surface flex flex-col gap-2.5 rounded-box p-3.5">
                 <b>
                   {m.nickname}, {m.age}
                 </b>

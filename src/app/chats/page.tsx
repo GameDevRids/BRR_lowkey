@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { InstallTip } from "@/app/join/install-tip";
 import { Avatar } from "@/components/avatar";
+import { Slide } from "@/components/slide";
 import { Header, Main } from "@/components/ui";
 import { requireAccount } from "@/lib/account";
 import { loadMatches } from "@/lib/deck";
@@ -12,6 +13,7 @@ export default async function ChatsPage() {
     <>
       <Header />
       <Main>
+        <Slide>
         <h2 className="text-[28px]">Chats</h2>
         {matches.length === 0 ? (
           <div className="box">
@@ -24,7 +26,7 @@ export default async function ChatsPage() {
           <ul className="flex flex-col gap-2">
             {matches.map((m) => (
               <li key={m.matchId}>
-                <Link href={`/chats/${m.matchId}`} className="glass flex items-center gap-3.5 rounded-box p-3">
+                <Link href={`/chats/${m.matchId}`} transitionTypes={["nav-forward"]} className="surface press flex items-center gap-3.5 rounded-box p-3">
                 <Avatar src={m.photo} name={m.nickname} />
                 <span className="min-w-0">
                   <b>
@@ -40,6 +42,7 @@ export default async function ChatsPage() {
         )}
         <p className="text-[13px] text-mute">Messages disappear 24 hours after they&apos;re sent, or after one view.</p>
         <InstallTip hasMatch={matches.length > 0} />
+        </Slide>
       </Main>
     </>
   );

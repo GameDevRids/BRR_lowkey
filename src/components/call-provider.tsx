@@ -5,6 +5,7 @@ import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import type { Room } from "livekit-client";
 import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { answerCall, endCall, incomingCaller, startCall, type CallJoin } from "@/app/call/actions";
+import { Sheet } from "@/components/sheet";
 import { browserClient } from "@/lib/supabase/browser";
 
 type Peer = { name: string; photo: string | null };
@@ -184,8 +185,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
       <div ref={audioBox} hidden />
 
       {incoming && !active && (
-        <div className="fixed inset-0 z-40 flex flex-col justify-end bg-[rgb(8_3_16/0.65)] backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`${incoming.name} is calling`}>
-          <div className="sheet-up mx-auto flex w-full max-w-[430px] flex-col gap-4 rounded-t-[34px] p-7 text-center text-plum" style={{ background: "var(--grad)" }}>
+        // Calls can't be swiped away: only Answer or Decline ends the ring.
+        <Sheet dismissible={false} label={`${incoming.name} is calling`} className="text-center text-plum" style={{ background: "var(--grad)" }}>
             {avatar(incoming)}
             <h2 className="text-[34px]">{incoming.name} is calling</h2>
             <p>Voice call in lowkey. Your phone number is never shared.</p>
@@ -214,13 +215,11 @@ export function CallProvider({ children }: { children: ReactNode }) {
             >
               Decline
             </button>
-          </div>
-        </div>
+        </Sheet>
       )}
 
       {active && (
-        <div className="fixed inset-0 z-40 flex flex-col justify-end bg-[rgb(8_3_16/0.65)] backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Call with ${active.name}`}>
-          <div className="sheet-up mx-auto flex w-full max-w-[430px] flex-col gap-4 rounded-t-[34px] bg-sheet p-7 text-center">
+        <Sheet dismissible={false} label={`Call with ${active.name}`} className="text-center">
             {avatar(active)}
             <h2 className="text-[34px]">{active.phase === "connected" ? active.name : `Calling ${active.name}`}</h2>
             <p className="text-mute" aria-live="polite">
@@ -247,8 +246,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
             <button type="button" className="btn border-0 bg-coral text-plum" onClick={() => void hangUp()}>
               End call
             </button>
-          </div>
-        </div>
+        </Sheet>
       )}
 
       {error ? (

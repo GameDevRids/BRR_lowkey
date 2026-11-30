@@ -6,10 +6,10 @@ export default function Loading() {
     <>
       <Header />
       <Main>
-        <div className="flex flex-1 flex-col gap-3.5 motion-safe:animate-pulse" role="status" aria-label="Loading">
-          <div className="h-8 w-2/5 rounded-full bg-white/10" />
-          <div className="min-h-[300px] flex-1 rounded-card bg-white/[0.06]" />
-          <div className="h-12 rounded-full bg-white/[0.06]" />
+        <div className="skeleton flex flex-1 flex-col gap-3.5" role="status" aria-label="Loading">
+          <div className="skeleton-block h-8 w-2/5 rounded-full" />
+          <div className="skeleton-block min-h-[300px] flex-1 rounded-card" />
+          <div className="skeleton-block h-12 rounded-full" />
         </div>
       </Main>
     </>

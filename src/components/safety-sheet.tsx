@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { blockUser, reportUser, unmatch } from "@/app/safety/actions";
+import { Sheet } from "@/components/sheet";
 
 const REASONS = [
   ["harassment", "Harassment or threats"],
@@ -44,8 +45,7 @@ export function SafetySheet(props: {
   };
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col justify-end bg-[rgb(8_3_16/0.65)] backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="safety-h">
-      <div className="sheet-up mx-auto flex max-h-[92%] w-full max-w-[430px] flex-col gap-4 overflow-auto rounded-t-[34px] border-t border-line bg-sheet px-[22px] py-7">
+    <Sheet onClose={props.onClose} labelledBy="safety-h" className="max-h-[92%] overflow-auto">
         {view === "menu" && (
           <>
             <h2 id="safety-h" className="text-[28px]">
@@ -76,7 +76,7 @@ export function SafetySheet(props: {
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-2 text-sm font-semibold">What happened?</legend>
               {REASONS.map(([v, l]) => (
-                <label key={v} className="glass flex cursor-pointer items-center gap-3 rounded-[18px] px-4 py-3 has-[:checked]:border-text">
+                <label key={v} className="surface flex cursor-pointer items-center gap-3 rounded-[18px] px-4 py-3 has-[:checked]:border-text">
                   <input type="radio" name="reason" value={v} checked={reason === v} onChange={() => setReason(v)} className="accent-violet" />
                   <span>{l}</span>
                 </label>
@@ -139,7 +139,6 @@ export function SafetySheet(props: {
             </button>
           </>
         )}
-      </div>
-    </div>
+    </Sheet>
   );
 }
