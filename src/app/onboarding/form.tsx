@@ -93,7 +93,7 @@ export function OnboardingForm({ college, isTest = false }: { college: string; i
             </label>
           </div>
           <ErrorText>{state.error}</ErrorText>
-          <button className="btn-main" disabled={pending || !core || !rules}>
+          <button className="btn-main" aria-busy={pending} disabled={pending || !core || !rules}>
             {pending ? "Joining…" : "Verify and join"}
           </button>
           <button type="button" className="btn" onClick={() => setStep("dob")}>

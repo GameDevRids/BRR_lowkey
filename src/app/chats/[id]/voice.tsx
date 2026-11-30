@@ -97,9 +97,9 @@ export function PlayButton({
       aria-label={label}
       aria-busy={loading || undefined}
       className={`relative grid size-11 flex-none place-items-center rounded-full transition-transform active:scale-95 motion-reduce:transition-none ${
-        light ? "bg-white text-plum" : "text-plum shadow-[0_4px_14px_rgb(182_108_255/0.35)]"
+        light ? "bg-white text-[#3b1d8f]" : "text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.3),0_4px_14px_rgb(99_102_241/0.4)]"
       }`}
-      style={light ? undefined : { background: "var(--grad)" }}
+      style={light ? undefined : { background: "var(--grad-primary)" }}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true" className={`${icon} ${playing || loading ? "scale-50 -rotate-90 opacity-0" : "scale-100 opacity-100"}`}>
         <path d="M8.5 6.2v11.6c0 .8.86 1.3 1.55.9l9.6-5.8a1.05 1.05 0 0 0 0-1.8l-9.6-5.8c-.69-.4-1.55.1-1.55.9z" />

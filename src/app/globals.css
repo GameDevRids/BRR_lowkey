@@ -23,7 +23,14 @@
 }
 
 :root {
+  /* Brand gradient: the logo, wordmark and avatars only. */
   --grad: linear-gradient(110deg, #ff6b8b, #b66cff 55%, #7c8cff);
+  /* Actions (theme A): deep indigo to violet. White text is 5.4:1 or more at every stop (WCAG AA). */
+  --grad-primary: linear-gradient(135deg, #5a52e6, #7c3aed 55%, #4f46e5);
+  --grad-danger: linear-gradient(135deg, #e11d48, #be123c);
+  --grad-success: linear-gradient(135deg, #047857, #065f46);
+  --glow-primary: 0 10px 28px rgb(99 102 241 / 0.42);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   color-scheme: dark;
 }
 
@@ -86,14 +93,38 @@ body {
       radial-gradient(30% 24% at 18% 46%, rgb(79 70 229 / 0.3), transparent 70%),
       radial-gradient(34% 26% at 70% 86%, rgb(217 70 239 / 0.22), transparent 70%);
   }
+  /* The aurora: soft ribbons of teal and indigo light sweeping across. */
+  &::after {
+    content: "";
+    position: fixed;
+    inset: -30% -40%;
+    max-width: 430px;
+    margin-inline: auto;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.6;
+    background:
+      radial-gradient(60% 12% at 40% 30%, rgb(94 231 224 / 0.16), transparent 70%),
+      radial-gradient(55% 10% at 60% 38%, rgb(99 102 241 / 0.24), transparent 70%),
+      radial-gradient(50% 9% at 45% 62%, rgb(167 139 250 / 0.16), transparent 70%);
+    transform: rotate(-14deg);
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .app-frame::before {
     animation: orbs-drift 38s ease-in-out infinite alternate;
   }
+  .app-frame::after {
+    animation: aurora 26s ease-in-out infinite alternate;
+  }
   @keyframes orbs-drift {
     to {
       transform: translate3d(-4%, 5%, 0) rotate(8deg);
+    }
+  }
+  @keyframes aurora {
+    to {
+      transform: translate3d(8%, -6%, 0) rotate(-4deg) scale(1.1);
     }
   }
 }
@@ -122,7 +153,10 @@ body {
   backdrop-filter: blur(24px) saturate(160%);
 }
 @utility surface {
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.045));
+  /* A faint diagonal sheen over the glass. */
+  background:
+    linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.05) 45%, transparent 60%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.045));
   border: 1px solid var(--color-line);
   box-shadow:
     inset 0 1px 0 0 rgb(255 255 255 / 0.18),
@@ -140,19 +174,87 @@ body {
 }
 /* Press feedback: a quick spring down and back (transform only). */
 @utility press {
-  @apply transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-[0.96] motion-reduce:transition-none;
+  @apply transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-[0.94] active:duration-75 motion-reduce:transition-none;
 }
 /* Buttons look like glass but never blur what's behind them. */
+/*
+ * Buttons, one system. All are at least 44px tall, squish when pressed, show a
+ * spinner with aria-busy="true", and btn-main turns green with data-state="done".
+ *   btn (glass)  btn-main (primary)  btn-danger  btn-ghost  btn-alt (white)
+ *   btn-icon: a round 44px glass button around an icon.
+ */
 @utility btn {
-  @apply surface press inline-flex items-center justify-center gap-2 rounded-full px-[18px] py-[11px] font-semibold disabled:cursor-not-allowed disabled:opacity-40;
+  @apply surface press relative inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-[18px] py-[11px] font-semibold disabled:cursor-not-allowed disabled:opacity-40;
 }
+/* Primary: a rich gradient with a top highlight, a soft inner shade and a glow.
+   A ripple of light blooms from the centre while pressed (transform/opacity only). */
 @utility btn-main {
-  @apply btn border-0 text-plum;
-  background: var(--grad);
-  box-shadow: 0 8px 28px rgb(182 108 255 / 0.35);
+  @apply btn overflow-hidden border-0 text-white;
+  background: var(--grad-primary);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    inset 0 -3px 8px rgb(30 10 80 / 0.3),
+    var(--glow-primary);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.4), transparent 60%);
+    opacity: 0;
+    transform: scale(0.3);
+    transition:
+      opacity 0.5s,
+      transform 0.5s ease-out;
+    pointer-events: none;
+  }
+  &:active:not(:disabled)::after {
+    opacity: 1;
+    transform: scale(1.5);
+    transition: transform 0.25s ease-out;
+  }
+}
+@utility btn-danger {
+  @apply btn-main;
+  background: var(--grad-danger);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    inset 0 -3px 8px rgb(80 10 30 / 0.3),
+    0 10px 26px rgb(225 29 72 / 0.35);
 }
 @utility btn-alt {
   @apply btn border-0 bg-white text-plum;
+}
+@utility btn-ghost {
+  @apply press inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-[14px] font-semibold text-text hover:bg-white/6 disabled:opacity-40;
+}
+/* A pressed filter or choice pill lights up with the primary gradient. */
+@utility pill {
+  &[aria-pressed="true"] {
+    color: #fff;
+    border-color: transparent;
+    background: var(--grad-primary);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.3),
+      0 4px 14px rgb(99 102 241 / 0.35);
+  }
+}
+@utility btn-icon {
+  @apply btn size-11 flex-none rounded-full p-0;
+}
+/* A segmented control: a glass capsule whose pressed option lights up. */
+@utility segmented {
+  @apply surface flex gap-1 rounded-full p-1;
+  & > button {
+    @apply press min-h-9 flex-1 rounded-full px-3 text-[13px] font-semibold text-mute disabled:opacity-40;
+  }
+  & > button[aria-pressed="true"] {
+    @apply text-white;
+    background: var(--grad-primary);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.3),
+      0 4px 14px rgb(99 102 241 / 0.35);
+  }
 }
 @utility field {
   @apply flex flex-col gap-2 text-sm font-semibold;
@@ -179,13 +281,23 @@ body {
     height: 20px;
     border-radius: 50%;
     background: #fff;
-    transition: translate 0.2s;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+    transform-origin: left center;
+    transition:
+      translate 0.35s var(--spring),
+      scale 0.2s;
+  }
+  &:active::before {
+    scale: 1.25 1;
   }
   &:checked {
-    background: var(--color-violet);
+    background: var(--grad-primary);
+    border-color: transparent;
+    box-shadow: 0 0 16px rgb(124 58 237 / 0.5);
   }
   &:checked::before {
     translate: 18px 0;
+    transform-origin: right center;
   }
 }
 /* Native <details> accordion in a glass card. */
@@ -221,15 +333,43 @@ body {
   @apply surface rounded-full px-2.5 py-1 text-[11px] text-mute;
 }
 
-/* Bubbles: theirs are glass surfaces; mine carry the gradient with a highlight. */
+/* Bubbles: theirs are glass surfaces; mine are deep violet-blue glass (theme A,
+   white text 8.5:1 or more). A tail curls off the last bubble in a group. */
 @utility bubble-them {
   @apply surface;
 }
 @utility bubble-me {
-  background: var(--grad);
+  color: #fff;
+  background: linear-gradient(160deg, rgb(99 102 241 / 0.62), rgb(91 33 182 / 0.62));
+  border: 1px solid rgb(255 255 255 / 0.16);
   box-shadow:
-    inset 0 1px 0 0 rgb(255 255 255 / 0.35),
-    0 8px 22px rgb(182 108 255 / 0.28);
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    0 8px 24px rgb(76 29 149 / 0.35);
+}
+@utility tail {
+  &::after {
+    content: "";
+    position: absolute;
+    bottom: -1px;
+    width: 14px;
+    height: 18px;
+    pointer-events: none;
+  }
+  &.bubble-me::after {
+    right: -10px;
+    background: rgb(91 33 182 / 0.62);
+    mask: radial-gradient(14px 18px at 100% 0, transparent 98%, #000);
+  }
+  &.bubble-them::after {
+    left: -10px;
+    background: rgb(255 255 255 / 0.07);
+    mask: radial-gradient(14px 18px at 0 0, transparent 98%, #000);
+  }
+}
+/* A small floating message near the bottom of the screen. */
+@utility toast {
+  @apply glass fixed inset-x-5 bottom-28 z-30 mx-auto flex max-w-[390px] items-center justify-center gap-2 rounded-full px-4 py-3 text-center font-semibold;
+  background-color: rgb(20 18 32 / 0.82);
 }
 /* Bottom sheets: glass, rounded top, a grab handle. */
 @utility sheet {
@@ -254,6 +394,13 @@ body {
   .bubble-them {
     background: #1a1726;
   }
+  .bubble-me,
+  .tail.bubble-me::after {
+    background: #4c2fb0;
+  }
+  .app-frame::after {
+    display: none;
+  }
 }
 html.lite .glass,
 html.lite .bar,
@@ -261,7 +408,8 @@ html.lite .sheet {
   backdrop-filter: none;
   background: #15131f;
 }
-html.lite .app-frame::before {
+html.lite .app-frame::before,
+html.lite .app-frame::after {
   animation: none;
 }
 
@@ -354,6 +502,88 @@ html.lite .app-frame::before {
     50% {
       opacity: 0.45;
     }
+  }
+}
+/* Loading state for any button: the label hides behind a spinner. */
+.btn[aria-busy="true"],
+.btn-main[aria-busy="true"],
+.btn-alt[aria-busy="true"],
+.btn-danger[aria-busy="true"] {
+  color: transparent;
+  pointer-events: none;
+  &::before {
+    content: "";
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid rgb(255 255 255 / 0.9);
+    border-top-color: transparent;
+    animation: spin 0.7s linear infinite;
+  }
+}
+.btn-alt[aria-busy="true"]::before {
+  border-color: var(--color-plum);
+  border-top-color: transparent;
+}
+.btn-main[data-state="done"] {
+  background: var(--grad-success);
+}
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* An icon swapping in (mic to send): a quick spin-and-grow. */
+  .icon-pop {
+    animation: icon-pop 260ms var(--spring) both;
+  }
+  @keyframes icon-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.4) rotate(-45deg);
+    }
+  }
+  .toast {
+    animation: toast-in 380ms var(--spring) both;
+  }
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.92);
+    }
+  }
+  /* The match moment: hearts burst out from the middle and float away. */
+  .burst > i {
+    animation: burst 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) var(--d, 0ms) both;
+  }
+  @keyframes burst {
+    from {
+      opacity: 1;
+      transform: translate(0, 0) scale(0.3);
+    }
+    to {
+      opacity: 0;
+      transform: translate(var(--x), var(--y)) scale(1) rotate(var(--r));
+    }
+  }
+  .match-glow {
+    animation: match-glow 2.4s ease-in-out infinite alternate;
+  }
+  @keyframes match-glow {
+    to {
+      transform: scale(1.15);
+      opacity: 0.6;
+    }
+  }
+  .rise {
+    animation: msg-in 480ms var(--spring) var(--d, 0ms) both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .burst {
+    display: none;
   }
 }
 @utility skeleton-block {

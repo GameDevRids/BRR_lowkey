@@ -3,7 +3,7 @@
 
 import type { RealtimePostgresInsertPayload } from "@supabase/supabase-js";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useCall } from "@/components/call-provider";
 import { SafetySheet } from "@/components/safety-sheet";
 import { Sheet } from "@/components/sheet";
@@ -11,6 +11,7 @@ import type { ChatMessage } from "@/lib/chat";
 import { browserClient } from "@/lib/supabase/browser";
 import { openOnce, refreshMessages, sendText, sendVoice, voiceUrl, type Opened } from "./actions";
 import { IDLE, VoicePlayer, type PlayerState, type Source } from "./player";
+import { clock, dayLabel, dayOf, sameGroup } from "./group";
 import { LiveWave, PlayButton, VoiceBars } from "./voice";
 
 const MAX_RECORD_MS = 60_000;
@@ -26,9 +27,11 @@ const UP = "M12 19V5M6 11l6-6 6 6";
 const STOP = "M7 7h10v10H7z";
 const FLAG = "M5 21V4h12l-2 4 2 4H5";
 const GAME = "M7 8h10a5 5 0 0 1 0 10l-3-3h-4l-3 3A5 5 0 0 1 7 8zM8 11v3M6.5 12.5h3M16 12h.01";
-const PHONE ="M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z";
+const WAVE = "M7 12.5V6.8a1.4 1.4 0 0 1 2.8 0V11m0-4.6V5.4a1.4 1.4 0 0 1 2.8 0V11m0-4.4a1.4 1.4 0 0 1 2.8 0V12m0-3.2a1.4 1.4 0 0 1 2.8 0v4.6a7 7 0 0 1-12.7 4l-2-3a1.5 1.5 0 0 1 2.4-1.7L7 14";
+const PHONE = "M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z";
 
 const hoursLeft = (iso: string) => Math.max(1, Math.ceil((Date.parse(iso) - Date.now()) / 3_600_000));
+
 /**
  * Downloads a signed voice-note link into memory, so pausing for longer than
  * the link lasts (60 s) still resumes. A view-once note can't be fetched twice.
@@ -293,6 +296,64 @@ export function Chat(props: {
     setTimeout(() => rec.state === "recording" && rec.stop(), MAX_RECORD_MS);
   };
 
+  /** One message bubble (the date divider and grouping are worked out by the caller). */
+  const renderBubble = (m: ChatMessage, mine: boolean, bubble: string, meta: React.ReactNode) => {
+    if (m.mode === "once" && !mine && m.kind === "voice") {
+      const heard = heardOnce.has(m.id);
+      // Opened earlier, then stopped (another note, block): it's already deleted.
+      if (heard && voice.id !== m.id) return null;
+      return (
+        <div className={`${bubble} flex items-center gap-3 border-dashed! border-cyan! text-cyan`}>
+          <PlayButton
+            status={voice.id === m.id ? voice.status : "idle"}
+            label={heard ? voiceLabel(m) : "Play view-once voice note"}
+            onClick={() => void toggleVoice(m)}
+          />
+          <span>
+            {heard ? <VoiceBars seed={m.id} progress={voice.progress} /> : "Voice note, plays once"}
+            <small className="block text-[11px] opacity-70">{heard ? "Deleted after this listen" : "Disappears after one listen"}</small>
+          </span>
+        </div>
+      );
+    }
+    if (m.mode === "once" && !mine) {
+      return (
+        <button
+          type="button"
+          className={`${bubble} border-dashed! border-cyan! text-left text-cyan`}
+          onClick={async () => {
+            // A double tap would open it twice: the second finds it gone and shows an error.
+            if (opening.current.has(m.id)) return;
+            opening.current.add(m.id);
+            const r = await openOnce(m.id);
+            setMessages((prev) => prev.filter((x) => x.id !== m.id));
+            if (r?.kind === "text") setOpened(r);
+            else setError("That message is no longer available.");
+          }}
+        >
+          View-once message: tap to open, then press and hold to read
+          <small className="block text-[11px] opacity-70">Disappears after one view</small>
+        </button>
+      );
+    }
+    return (
+      <div className={bubble}>
+        {m.mode === "once" ? (
+          m.kind === "voice" ? "View-once voice note sent" : "View-once message sent"
+        ) : m.kind === "voice" ? (
+          <span className="flex items-center gap-2.5">
+            <PlayButton light={mine} status={voice.id === m.id ? voice.status : "idle"} label={voiceLabel(m)} onClick={() => void toggleVoice(m)} />
+            <VoiceBars seed={m.id} progress={voice.id === m.id ? voice.progress : 0} />
+            <span className="font-semibold tabular-nums">{m.durationMs ? secs(m.durationMs) : ""}</span>
+          </span>
+        ) : (
+          <span className="whitespace-pre-line">{m.body}</span>
+        )}
+        {meta}
+      </div>
+    );
+  };
+
   const [now, setNow] = useState(0);
   useEffect(() => {
     if (recording === null) return;
@@ -305,18 +366,21 @@ export function Chat(props: {
     <p className="hidden p-8 text-center print:block">Chats can&apos;t be printed.</p>
     <div className="flex min-h-dvh flex-col print:hidden">
       <div className="bar sticky top-0 z-30 flex items-center gap-2 px-3 pb-2.5">
-        <Link href="/chats" transitionTypes={["nav-back"]} aria-label="Back to chats" className="btn size-11 rounded-full p-0">
+        <Link href="/chats" transitionTypes={["nav-back"]} aria-label="Back to chats" className="btn-icon">
           {ic(BACK)}
         </Link>
         {other.photo ? (
-          <img src={other.photo} alt="" className="size-10 rounded-full object-cover" />
+          <img src={other.photo} alt="" className="size-10 rounded-full object-cover ring-2 ring-[#7c3aed]/70 ring-offset-2 ring-offset-[#0a0910]" />
         ) : (
-          <span className="grid size-10 place-items-center rounded-full font-bold text-plum" style={{ background: "var(--grad)" }}>
+          <span className="grid size-10 place-items-center rounded-full font-bold text-plum ring-2 ring-[#7c3aed]/70 ring-offset-2 ring-offset-[#0a0910]" style={{ background: "var(--grad)" }}>
             {other.name.slice(0, 1).toUpperCase()}
           </span>
         )}
-        <b className="flex-1 truncate">{other.name}</b>
-        <Link href={`/games?match=${matchId}`} aria-label={`Play a game with ${other.name}`} className="btn size-12 rounded-full p-0">
+        <span className="flex min-w-0 flex-1 flex-col leading-tight">
+          <b className="truncate">{other.name}</b>
+          <small className="truncate text-[12px] text-mute">Matched</small>
+        </span>
+        <Link href={`/games?match=${matchId}`} aria-label={`Play a game with ${other.name}`} className="btn-icon">
           {ic(GAME)}
         </Link>
         <button
@@ -325,11 +389,11 @@ export function Chat(props: {
           disabled={!canCall || busy}
           aria-label={canCall ? `Voice call ${other.name}` : "Voice calls open once you've both started chatting"}
           title={canCall ? undefined : "Calls open once you've both started chatting"}
-          className="btn size-12 rounded-full p-0"
+          className="btn-icon"
         >
           {ic(PHONE)}
         </button>
-        <button type="button" onClick={() => setSafety(true)} aria-label={`Report, block or unmatch ${other.name}`} className="btn size-12 rounded-full p-0">
+        <button type="button" onClick={() => setSafety(true)} aria-label={`Report, block or unmatch ${other.name}`} className="btn-icon">
           {ic(FLAG)}
         </button>
       </div>
@@ -345,10 +409,10 @@ export function Chat(props: {
       )}
 
       <div className="flex flex-col gap-2 px-4 pt-2">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="New messages disappear">
+        <div className="segmented" role="group" aria-label="New messages disappear">
           {(
             [
-              ["24h", "24 hours after sending"],
+              ["24h", "After 24 hours"],
               ["once", "After one view"],
             ] as const
           ).map(([v, l]) => (
@@ -359,94 +423,70 @@ export function Chat(props: {
               // The recording is sent with the mode it started with, so don't let it change midway.
               disabled={recording !== null}
               onClick={() => setMode(v)}
-              className="btn px-[15px] py-2 text-[13px] aria-pressed:border-text aria-pressed:bg-text aria-pressed:text-plum"
             >
               {l}
             </button>
           ))}
         </div>
-        <p className="text-[13px] text-mute">
+        <p className="px-1 text-[12px] leading-snug text-mute">
           Screenshots can&apos;t be fully blocked in a browser. Chats carry your name as a watermark and hide when you leave the app.
         </p>
       </div>
 
       <div
-        className="relative flex flex-1 flex-col gap-2 overflow-hidden px-4 py-3 select-none [-webkit-touch-callout:none]"
+        className="relative flex flex-1 flex-col overflow-clip px-4 py-3 select-none [-webkit-touch-callout:none]"
         onContextMenu={(e) => e.preventDefault()}
         onCopy={(e) => e.preventDefault()}
         onDragStart={(e) => e.preventDefault()}
       >
-        {messages.length === 0 && <p className="m-auto text-center text-mute">Either of you can say hi first. Messages disappear after 24 hours.</p>}
-        {messages.map((m) => {
+        {messages.length === 0 && (
+          <div className="rise m-auto flex max-w-[280px] flex-col items-center gap-2 text-center">
+            <span className="grid size-16 place-items-center rounded-full text-white shadow-[var(--glow-primary)]" style={{ background: "var(--grad-primary)" }}>
+              {ic(WAVE)}
+            </span>
+            <h2 className="mt-1 text-[22px]">Say hi to {other.name}</h2>
+            <p className="text-mute">Either of you can go first. Messages disappear after 24 hours.</p>
+          </div>
+        )}
+        {messages.map((m, i) => {
           const mine = m.sender === myId;
-          const bubble = `relative max-w-[80%] rounded-[22px] px-4 py-[11px] break-words ${
-            mine ? "bubble-me self-end rounded-br-md text-plum" : "bubble-them self-start rounded-bl-md"
-          }${initialIds.has(m.id) ? "" : " msg-in"}`;
-          if (m.mode === "once" && !mine && m.kind === "voice") {
-            const heard = heardOnce.has(m.id);
-            // Opened earlier, then stopped (another note, block): it's already deleted.
-            if (heard && voice.id !== m.id) return null;
-            return (
-              <div key={m.id} className={`${bubble} flex items-center gap-3 border-dashed! border-cyan! text-cyan`}>
-                <PlayButton
-                  status={voice.id === m.id ? voice.status : "idle"}
-                  label={heard ? voiceLabel(m) : "Play view-once voice note"}
-                  onClick={() => void toggleVoice(m)}
-                />
-                <span>
-                  {heard ? <VoiceBars seed={m.id} progress={voice.progress} /> : "Voice note, plays once"}
-                  <small className="block text-[11px] opacity-70">{heard ? "Deleted after this listen" : "Disappears after one listen"}</small>
-                </span>
-              </div>
-            );
-          }
-          if (m.mode === "once" && !mine) {
-            return (
-              <button
-                key={m.id}
-                type="button"
-                className={`${bubble} border-dashed! border-cyan! text-left text-cyan`}
-                onClick={async () => {
-                  // A double tap would open it twice: the second finds it gone and shows an error.
-                  if (opening.current.has(m.id)) return;
-                  opening.current.add(m.id);
-                  const r = await openOnce(m.id);
-                  setMessages((prev) => prev.filter((x) => x.id !== m.id));
-                  if (r?.kind === "text") setOpened(r);
-                  else setError("That message is no longer available.");
-                }}
-              >
-                View-once message: tap to open, then press and hold to read
-                <small className="block text-[11px] opacity-70">Disappears after one view</small>
-              </button>
-            );
-          }
+          const prev = messages[i - 1];
+          const first = !sameGroup(prev, m);
+          const last = !sameGroup(m, messages[i + 1]);
+          const divider = !prev || dayOf(prev.createdAt) !== dayOf(m.createdAt);
+          // Grouped bubbles tuck their inner corners in; the last one gets a tail.
+          const corners = mine
+            ? `${first ? "" : "rounded-tr-md"} ${last ? "tail rounded-br-[4px]" : "rounded-br-md"}`
+            : `${first ? "" : "rounded-tl-md"} ${last ? "tail rounded-bl-[4px]" : "rounded-bl-md"}`;
+          const bubble = `relative max-w-[80%] rounded-[22px] px-4 py-[10px] break-words ${first ? "mt-3" : "mt-[3px]"} ${
+            mine ? "bubble-me self-end" : "bubble-them self-start"
+          } ${corners}${initialIds.has(m.id) ? "" : " msg-in"}`;
+          const meta = last ? (
+            <small className="mt-0.5 block text-[11px] opacity-75">
+              {clock.format(new Date(m.createdAt))}
+              {mine ? " · Sent" : ""}
+              {m.mode === "once" ? (mine ? " · deletes once viewed" : "") : ` · ${hoursLeft(m.expiresAt)}h left`}
+            </small>
+          ) : null;
           return (
-            <div key={m.id} className={bubble}>
-              {m.mode === "once" ? (
-                m.kind === "voice" ? "View-once voice note sent" : "View-once message sent"
-              ) : m.kind === "voice" ? (
-                <span className="flex items-center gap-2.5">
-                  <PlayButton light={mine} status={voice.id === m.id ? voice.status : "idle"} label={voiceLabel(m)} onClick={() => void toggleVoice(m)} />
-                  <VoiceBars seed={m.id} progress={voice.id === m.id ? voice.progress : 0} />
-                  <span className="font-semibold tabular-nums">{m.durationMs ? secs(m.durationMs) : ""}</span>
-                </span>
-              ) : (
-                <span className="whitespace-pre-line">{m.body}</span>
+            <Fragment key={m.id}>
+              {divider && (
+                <div className="mt-4 mb-1 self-center rounded-full bg-white/8 px-3 py-1 text-[12px] font-semibold text-mute" role="separator">
+                  {dayLabel(m.createdAt)}
+                </div>
               )}
-              <small className="block text-[11px] opacity-70">
-                {m.mode === "once" ? "Deletes after they view it" : `Deletes in ${hoursLeft(m.expiresAt)} h`}
-              </small>
-            </div>
+              {renderBubble(m, mine, bubble, meta)}
+            </Fragment>
           );
         })}
         {voiceSending && (
-          <div className="flex items-center gap-2 self-end rounded-[22px] rounded-br-md bg-white/10 px-4 py-[11px] text-mute" role="status">
+          <div className="bubble-me mt-3 flex items-center gap-2 self-end rounded-[22px] rounded-br-md px-4 py-[10px] opacity-80" role="status">
             <span className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" aria-hidden="true" />
             Sending voice note…
           </div>
         )}
         <div ref={endRef} />
+
         {/* Over the bubbles, not behind them, so a screenshot of any message shows who took it. */}
         <div
           aria-hidden="true"
@@ -489,18 +529,23 @@ export function Chat(props: {
           placeholder={recording !== null ? `Recording ${secs(now - recording)}` : "Say something"}
           autoComplete="off"
         />
-        <button
-          type="button"
-          disabled={sending}
-          onClick={() => (recording !== null ? recorder.current?.stop() : void startRecording())}
-          aria-label={recording !== null ? "Stop and send voice note" : "Record a voice note"}
-          className={`btn size-11 flex-none rounded-full p-0 ${recording !== null ? "bg-coral text-plum" : ""}`}
-        >
-          {ic(recording !== null ? STOP : MIC)}
-        </button>
-        <button type="submit" disabled={sending || !text.trim()} aria-label="Send" className="btn-main size-11 flex-none rounded-full p-0">
-          {ic(UP)}
-        </button>
+        {/* One slot: the mic while the box is empty, send once there's text, stop while recording. */}
+        {text.trim() && recording === null ? (
+          <button key="send" type="submit" disabled={sending} aria-busy={sending} aria-label="Send" className="btn-main size-11 flex-none rounded-full p-0">
+            <span className="icon-pop">{ic(UP)}</span>
+          </button>
+        ) : (
+          <button
+            key={recording !== null ? "stop" : "mic"}
+            type="button"
+            disabled={sending}
+            onClick={() => (recording !== null ? recorder.current?.stop() : void startRecording())}
+            aria-label={recording !== null ? "Stop and send voice note" : "Record a voice note"}
+            className={`${recording !== null ? "btn-danger" : "btn"} size-11 flex-none rounded-full p-0`}
+          >
+            <span className="icon-pop">{ic(recording !== null ? STOP : MIC)}</span>
+          </button>
+        )}
       </form>
 
       {opened && (
@@ -534,7 +579,7 @@ export function Chat(props: {
             >
               {`${props.watermark} · private `.repeat(60)}
             </div>
-            <button type="button" className="btn-alt relative z-20" onClick={() => setOpened(null)}>
+            <button type="button" className="btn-main relative z-20" onClick={() => setOpened(null)}>
               Done
             </button>
         </Sheet>

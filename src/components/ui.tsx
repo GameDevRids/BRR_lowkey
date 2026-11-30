@@ -49,3 +49,18 @@ export function ErrorText({ children }: { children?: string }) {
     </p>
   );
 }
+
+/** A friendly empty screen: a glowing icon (an SVG path on a 24 grid), a title, then text and actions. */
+export function EmptyState({ icon, title, children }: { icon: string; title: string; children?: ReactNode }) {
+  return (
+    <div className="box rise items-center py-8 text-center">
+      <span className="grid size-16 place-items-center rounded-full text-white shadow-[var(--glow-primary)]" style={{ background: "var(--grad-primary)" }}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="size-7 fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]">
+          <path d={icon} />
+        </svg>
+      </span>
+      <h2 className="mt-1 text-[24px]">{title}</h2>
+      {children}
+    </div>
+  );
+}

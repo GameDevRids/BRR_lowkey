@@ -103,8 +103,9 @@ export function SafetySheet(props: {
             )}
             <button
               type="button"
-              className="btn-alt"
+              className="btn-danger"
               disabled={!reason || pending}
+              aria-busy={pending}
               onClick={() => reason && start(async () => finish(await reportUser(props.targetId, reason, details), Boolean(props.matchId)))}
             >
               {pending ? "Sending…" : "Report and block"}
@@ -128,8 +129,9 @@ export function SafetySheet(props: {
             )}
             <button
               type="button"
-              className="btn-alt"
+              className="btn-danger"
               disabled={pending}
+              aria-busy={pending}
               onClick={() => start(async () => finish(await blockUser(props.targetId), Boolean(props.matchId)))}
             >
               Block

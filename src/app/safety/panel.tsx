@@ -176,8 +176,9 @@ export function SafetyPanel(props: { paused: boolean; hideOwnCollege: boolean; g
             </label>
             <button
               type="button"
-              className="btn-alt"
+              className="btn-danger"
               disabled={pending || typed.trim().toUpperCase() !== "DELETE"}
+              aria-busy={pending}
               onClick={() =>
                 start(async () => {
                   const r = await deleteAccount(typed);

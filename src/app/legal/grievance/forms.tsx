@@ -44,7 +44,7 @@ export function PublicGrievanceForm() {
           {state.error}
         </p>
       )}
-      <button className="btn-alt" disabled={pending}>
+      <button className="btn-alt" disabled={pending} aria-busy={pending}>
         {pending ? "Filing…" : "File complaint"}
       </button>
     </form>
@@ -70,7 +70,7 @@ export function StatusForm() {
           {state.result.outcome ? <span className="block text-mute">{state.result.outcome}</span> : null}
         </p>
       )}
-      <button className="btn" disabled={pending}>
+      <button className="btn" disabled={pending} aria-busy={pending}>
         Check status
       </button>
     </form>
