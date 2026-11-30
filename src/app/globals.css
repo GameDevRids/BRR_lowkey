@@ -306,6 +306,26 @@ html.lite .app-frame::before {
     }
   }
 
+  /* After a tab swipe, the new tab slides in from the side the finger moved towards. */
+  html[data-tab-enter="from-right"] #tab-page {
+    animation: tab-in-right 260ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+  html[data-tab-enter="from-left"] #tab-page {
+    animation: tab-in-left 260ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+  @keyframes tab-in-right {
+    from {
+      transform: translateX(35%);
+      opacity: 0.4;
+    }
+  }
+  @keyframes tab-in-left {
+    from {
+      transform: translateX(-35%);
+      opacity: 0.4;
+    }
+  }
+
   /* A new message rises into place. */
   .msg-in {
     animation: msg-in 280ms cubic-bezier(0.34, 1.4, 0.64, 1) both;

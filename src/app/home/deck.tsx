@@ -232,6 +232,8 @@ function SwipeCard({
     <div
       ref={ref}
       tabIndex={0}
+      // The card's own drag decides like/pass; it must never switch tabs.
+      data-no-tab-swipe
       onKeyDown={onKey}
       aria-label={`${card.nickname}, ${card.age}. Left arrow passes, right arrow likes.`}
       className="absolute inset-0 cursor-grab touch-none overflow-hidden rounded-card bg-card shadow-[0_24px_60px_rgb(0_0_0/0.55),inset_0_1px_0_0_rgb(255_255_255/0.22)] ring-1 ring-white/12 select-none focus-visible:outline-2"
