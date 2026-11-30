@@ -26,7 +26,7 @@ Don't post anything you don't have the right to share, or anything that breaks t
 ## How lowkey works
 
 - Messages disappear 24 hours after sending, or after one view. We can't recover them.
-- In matches between a woman and a man, the woman sends the first message within 24 hours or the match expires.
+- After a match, either person can send the first message.
 - We can't stop screenshots. Watermarks and hiding chats are deterrents, not guarantees.
 - Age and student status are checked when you join, but we cannot guarantee that every user is who they say they are. Take care when meeting anyone. Meet in public and tell a friend.
 

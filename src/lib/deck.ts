@@ -50,8 +50,8 @@ export type MatchItem = {
   age: number;
   college: string;
   photo: string | null;
-  iMove: "me" | "them" | "either" | "open";
-  deadline: string | null;
+  /** "open" once someone has messaged; until then either person can say hi. */
+  iMove: "either" | "open";
 };
 
 type MatchRow = {
@@ -62,7 +62,6 @@ type MatchRow = {
   college_name: string;
   photo_path: string | null;
   i_move: MatchItem["iMove"];
-  opener_deadline: string | null;
 };
 
 export async function loadMatches(): Promise<MatchItem[]> {
@@ -79,22 +78,6 @@ export async function loadMatches(): Promise<MatchItem[]> {
     college: r.college_name,
     photo: r.photo_path ? (urls.get(r.photo_path) ?? null) : null,
     iMove: r.i_move,
-    deadline: r.opener_deadline,
   }));
 }
 
-/** Plain-language first-move rule for a match. */
-export function moveRule(iMove: MatchItem["iMove"], name: string, deadline: string | null, now = Date.now()): string {
-  const hours = deadline ? Math.max(0, Math.ceil((Date.parse(deadline) - now) / 3_600_000)) : null;
-  const left = hours === null ? "" : hours <= 1 ? " Less than an hour left." : ` ${hours} hours left.`;
-  switch (iMove) {
-    case "me":
-      return `You make the first move.${left}`;
-    case "them":
-      return `${name} makes the first move.${left}`;
-    case "either":
-      return "Either of you can say hi first.";
-    default:
-      return "Tap to open the chat.";
-  }
-}

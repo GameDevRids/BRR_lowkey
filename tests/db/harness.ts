@@ -7,15 +7,24 @@ const migrationsDir = join(root, "supabase", "migrations");
 
 export type Db = PGlite;
 
-/** Fresh database: Supabase stub, every migration in order, then the fake seed. */
-export async function freshDb(): Promise<Db> {
+/**
+ * Fresh database: Supabase stub, every migration in order, then the fake seed.
+ * `before` stops at that migration (e.g. "0010"), to test what it does to existing data.
+ */
+export async function freshDb(before?: string): Promise<Db> {
   const db = new PGlite();
   await db.exec(readFileSync(join(__dirname, "supabase-stub.sql"), "utf8"));
   for (const file of readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort()) {
-    await db.exec(readFileSync(join(migrationsDir, file), "utf8"));
+    if (before && file >= before) break;
+    await runMigration(db, file);
   }
   await db.exec(readFileSync(join(root, "supabase", "seed.sql"), "utf8"));
   return db;
+}
+
+/** Runs one migration file, e.g. "0010_open_messaging.sql". */
+export async function runMigration(db: Db, file: string) {
+  await db.exec(readFileSync(join(migrationsDir, file), "utf8"));
 }
 
 /** Creates an auth user the way Supabase Auth would (as the superuser). */

@@ -4,6 +4,7 @@ import { Header, Hero, Main, Steps } from "@/components/ui";
 import { testSignupUntil } from "@/lib/test-signup";
 import { istDateTime } from "@/lib/time";
 import { EmailForm, PasswordForms } from "./forms";
+import { InstallTip } from "./install-tip";
 
 export async function generateMetadata(): Promise<Metadata> {
   return (await testSignupUntil())
@@ -29,6 +30,7 @@ export default async function JoinPage() {
           <Hero title="Crushes stay on campus.">Dating for verified students of three colleges. 18+ only.</Hero>
         )}
         {testingUntil ? <PasswordForms /> : <EmailForm />}
+        <InstallTip />
       </Main>
     </>
   );

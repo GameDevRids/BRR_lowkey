@@ -10,7 +10,7 @@ import { moreCards, swipeAction } from "./actions";
 import { mergeCards } from "./merge";
 
 type College = { id: number; short_name: string };
-type Match = { name: string; iMove: "me" | "them" | "either" };
+type Match = { name: string };
 
 const ic = (d: string, cls = "size-7") => (
   <svg viewBox="0 0 24 24" aria-hidden="true" className={`${cls} fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]`}>
@@ -22,13 +22,6 @@ const CROSS = "M6 6l12 12M18 6L6 18";
 const FLAG = "M5 21V4h12l-2 4 2 4H5";
 const SWIPE_AT = 90;
 const STALE_MS = 90_000; // signed URLs last 120s; refresh cards older than this
-
-const ruleText = (m: Match) =>
-  m.iMove === "me"
-    ? "You make the first move, within 24 hours."
-    : m.iMove === "them"
-      ? `${m.name} makes the first move, within 24 hours.`
-      : "Either of you can say hi first.";
 
 export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: College[] }) {
   const [cards, setCards] = useState(() => initial.map((c) => ({ ...c, at: Date.now() })));
@@ -81,7 +74,7 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
     if (stale || rest.length < 3) refill(college, stale ? [] : rest, stale);
     startSwipe(async () => {
       const r = await swipeAction(top.id, like);
-      if (r.result === "match") setMatch({ name: top.nickname, iMove: r.iMove });
+      if (r.result === "match") setMatch({ name: top.nickname });
       else if (r.result === "liked") setToast("Like sent. You match if they like you back.");
       else if (r.result === "error") setToast(r.message);
     });
@@ -157,7 +150,7 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
             <h2 id="match-h" className="text-[42px]">
               It&apos;s a match with {match.name}
             </h2>
-            <p>{ruleText(match)}</p>
+            <p>Either of you can say hi first.</p>
             <Link href="/chats" className="btn-alt">
               Go to chats
             </Link>
@@ -179,10 +172,23 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
 
 function SwipeCard({ card, onDecide, onStale }: { card: DeckCard; onDecide: (like: boolean) => void; onStale: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  const like = useRef<HTMLSpanElement>(null);
+  const pass = useRef<HTMLSpanElement>(null);
   const start = useRef<number | null>(null);
-  const [dx, setDx] = useState(0);
-  const [dragging, setDragging] = useState(false);
   const [photo, setPhoto] = useState(0);
+
+  // Dragging writes styles straight to the elements: no React re-render per
+  // pointer move, and only transform and opacity change (both GPU-composited).
+  const moveTo = (x: number, spring: boolean) => {
+    const el = ref.current;
+    if (!el) return;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.style.transition = spring && !reduce ? "transform .35s cubic-bezier(.2,1.4,.4,1)" : "none";
+    el.style.transform = x ? `translateX(${x}px) rotate(${x / 20}deg)` : "";
+    el.style.willChange = spring ? "" : "transform";
+    if (like.current) like.current.style.opacity = String(Math.max(0, x / SWIPE_AT));
+    if (pass.current) pass.current.style.opacity = String(Math.max(0, -x / SWIPE_AT));
+  };
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowLeft") onDecide(false);
@@ -196,25 +202,20 @@ function SwipeCard({ card, onDecide, onStale }: { card: DeckCard; onDecide: (lik
       onKeyDown={onKey}
       aria-label={`${card.nickname}, ${card.age}. Left arrow passes, right arrow likes.`}
       className="absolute inset-0 cursor-grab touch-none overflow-hidden rounded-card bg-card select-none focus-visible:outline-2"
-      style={{
-        transform: `translateX(${dx}px) rotate(${dx / 20}deg)`,
-        transition: dragging ? "none" : "transform .35s cubic-bezier(.2,1.4,.4,1)",
-      }}
       onPointerDown={(e) => {
         start.current = e.clientX;
-        setDragging(true);
+        moveTo(0, false);
         ref.current?.setPointerCapture(e.pointerId);
       }}
       onPointerMove={(e) => {
-        if (start.current !== null) setDx(e.clientX - start.current);
+        if (start.current !== null) moveTo(e.clientX - start.current, false);
       }}
       onPointerUp={(e) => {
         if (start.current === null) return;
         const moved = e.clientX - start.current;
         start.current = null;
-        setDragging(false);
         if (Math.abs(moved) > SWIPE_AT) return onDecide(moved > 0);
-        setDx(0);
+        moveTo(0, true);
         // A tap (not a drag) flips through photos: right half next, left half back.
         if (Math.abs(moved) < 8 && card.photos.length > 1) {
           const rect = ref.current!.getBoundingClientRect();
@@ -223,8 +224,7 @@ function SwipeCard({ card, onDecide, onStale }: { card: DeckCard; onDecide: (lik
       }}
       onPointerCancel={() => {
         start.current = null;
-        setDragging(false);
-        setDx(0);
+        moveTo(0, true);
       }}
     >
       {card.photos[photo] ? (
@@ -241,13 +241,13 @@ function SwipeCard({ card, onDecide, onStale }: { card: DeckCard; onDecide: (lik
           ))}
         </div>
       )}
-      <span className="disp absolute top-7 left-5 z-10 -rotate-10 rounded-full bg-cyan px-[22px] py-2 text-2xl text-plum" style={{ opacity: Math.max(0, dx / SWIPE_AT) }}>
+      <span ref={like} className="disp absolute top-7 left-5 z-10 -rotate-10 rounded-full bg-cyan px-[22px] py-2 text-2xl text-plum" style={{ opacity: 0 }}>
         Like
       </span>
-      <span className="disp absolute top-7 right-5 z-10 rotate-10 rounded-full bg-white px-[22px] py-2 text-2xl text-plum" style={{ opacity: Math.max(0, -dx / SWIPE_AT) }}>
+      <span ref={pass} className="disp absolute top-7 right-5 z-10 rotate-10 rounded-full bg-white px-[22px] py-2 text-2xl text-plum" style={{ opacity: 0 }}>
         Pass
       </span>
-      <div className="absolute inset-x-2.5 bottom-2.5 flex flex-col gap-2 rounded-box border border-line bg-[rgb(20_11_36/0.55)] p-[18px] backdrop-blur-[18px]">
+      <div className="absolute inset-x-2.5 bottom-2.5 flex flex-col gap-2 rounded-box border border-line bg-[rgb(20_11_36/0.78)] p-[18px]">
         <h2 className="text-[32px]">
           {card.nickname}, {card.age}
         </h2>

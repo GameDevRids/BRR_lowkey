@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { notFound } from "next/navigation";
 import { requireAccount } from "@/lib/account";
 import { loadMessages } from "@/lib/chat";
-import { loadMatches, moveRule } from "@/lib/deck";
+import { loadMatches } from "@/lib/deck";
 import { userClient } from "@/lib/supabase/server";
 import { Chat } from "./chat";
 
@@ -27,9 +27,7 @@ export default async function ChatPage({ params }: PageProps<"/chats/[id]">) {
       matchId={id}
       myId={me.userId}
       other={{ userId: match.userId, name: match.nickname, photo: match.photo }}
-      locked={match.iMove === "them"}
       opened={match.iMove === "open"}
-      rule={moveRule(match.iMove, match.nickname, match.deadline)}
       watermark={`${profile?.nickname ?? "you"} · ${code}`}
       initial={messages ?? []}
     />

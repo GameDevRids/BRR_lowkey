@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Dock } from "@/components/dock";
 import { Header, Main } from "@/components/ui";
 import { requireAccount } from "@/lib/account";
-import { loadMatches, moveRule } from "@/lib/deck";
+import { loadMatches } from "@/lib/deck";
 
 export default async function ChatsPage() {
   await requireAccount("member");
@@ -37,7 +37,7 @@ export default async function ChatsPage() {
                     {m.nickname}, {m.age}
                   </b>
                   <br />
-                  <span className="text-[13px] text-mute">{moveRule(m.iMove, m.nickname, m.deadline)}</span>
+                  <span className="text-[13px] text-mute">{m.iMove === "open" ? "Tap to open the chat." : "New match. Either of you can say hi."}</span>
                 </span>
                 </Link>
               </li>

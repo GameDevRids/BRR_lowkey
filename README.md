@@ -25,7 +25,7 @@ private Storage) and LiveKit for voice calls.
 |---|---|
 | 1. Auth | College-email OTP, domain allowlist hook, server-side 18+ check, separate consents |
 | 2. Profiles | Nickname, photos (EXIF stripped), bio, interests, gender, who to show |
-| 3. Swiping | Deck, college filter, likes and passes, matches, woman-first 24h rule |
+| 3. Swiping | Deck, college filter, likes and passes, matches (either person can message first, since 0010) |
 | 4. Chat | Realtime text, voice notes, 24h and view-once, server cleanup, screenshot deterrents |
 | 5. Calls | LiveKit voice calls, audio only, never recorded |
 | 6. Safety and admin | Block, report with evidence, feedback, pause, hide, export, delete, grievances, admin console with two-factor and audit log |
@@ -42,7 +42,7 @@ src/app/api/        cron sweep, LiveKit webhook, data export
 src/components/     UI, call provider, report/block sheet
 src/lib/            Supabase clients, images, audio, LiveKit, rate limits
 src/proxy.ts        CSP nonce, session refresh, optimistic redirects
-supabase/migrations 0001–0007, run in order
+supabase/migrations 0001–0011, run in order
 supabase/seed.sql   FAKE colleges (.test domains) only
 tests/db/           RLS and function tests on PGlite + a Supabase stub
 docs/               threat model, retention, breach plan, legal drafts
@@ -85,7 +85,7 @@ To regenerate the PNG icons from `public/icon.svg`: `node scripts/icons.mjs`.
 Migrations are run by hand. Read each one first.
 
 1. Create the project in **Mumbai (ap-south-1)**.
-2. SQL editor: run each file in `supabase/migrations/` in order (0001 to 0009), then
+2. SQL editor: run each file in `supabase/migrations/` in order (0001 to 0011), then
    `supabase/seed.sql` (fake `.test` colleges; replace with the real colleges and
    domains before launch). 0002 creates the private `photos` Storage bucket,
    0004 the private `voice` bucket. Enable the `pg_cron` extension before 0004
@@ -128,9 +128,8 @@ Migrations are run by hand. Read each one first.
 - Nobody can read `swipes`, so "who liked me" is never exposed. Swiping on
   someone you can't see returns the same `not_visible` whether they exist or not.
 - A like is final; a pass hides someone for 30 days.
-- Woman–man matches: the woman moves first within 24 hours. The deadline is
-  enforced when matches are read (and when messages are sent, phase 4), and
-  `expire_overdue_matches()` marks them expired on a schedule.
+- Either person can send the first message, with no deadline (0010 removed the
+  earlier woman-first, 24-hour rule and opened up existing matches).
 
 ## Chat and disappearing messages
 

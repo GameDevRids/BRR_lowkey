@@ -16,7 +16,7 @@ const swipeSchema = z.object({ target: z.uuid(), like: z.boolean() });
 
 export type SwipeResult =
   | { result: "liked" | "passed" | "already" | "not_visible" }
-  | { result: "match"; matchId: string; iMove: "me" | "them" | "either" }
+  | { result: "match"; matchId: string }
   | { result: "error"; message: string };
 
 export async function swipeAction(target: string, like: boolean): Promise<SwipeResult> {
@@ -25,8 +25,8 @@ export async function swipeAction(target: string, like: boolean): Promise<SwipeR
   const supabase = await requireUser();
   const { data, error } = await supabase.rpc("swipe", { p_target: parsed.data.target, p_like: parsed.data.like });
   if (error || !data) return { result: "error", message: "Something went wrong. Try again." };
-  const r = data as { result: string; match_id?: string; i_move?: "me" | "them" | "either" };
-  if (r.result === "match" && r.match_id) return { result: "match", matchId: r.match_id, iMove: r.i_move ?? "either" };
+  const r = data as { result: string; match_id?: string };
+  if (r.result === "match" && r.match_id) return { result: "match", matchId: r.match_id };
   if (r.result === "rate_limited") return { result: "error", message: "You've swiped a lot today. Take a break and come back later." };
   if (r.result === "not_member") redirect("/");
   return { result: r.result as "liked" | "passed" | "already" | "not_visible" };
