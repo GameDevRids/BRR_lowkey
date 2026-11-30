@@ -15,7 +15,7 @@ const CATEGORIES = [
   ["other", "Something else"],
 ] as const;
 
-export function SafetyPanel(props: { paused: boolean; hideOwnCollege: boolean; grievances: Grievance[]; isStaff: boolean }) {
+export function SafetyPanel(props: { paused: boolean; hideOwnCollege: boolean; grievances: Grievance[]; isStaff: boolean; testing?: boolean }) {
   const [paused, setPaused] = useState(props.paused);
   const [hide, setHide] = useState(props.hideOwnCollege);
   const [note, setNote] = useState("");
@@ -54,7 +54,7 @@ export function SafetyPanel(props: { paused: boolean; hideOwnCollege: boolean; g
       <div className="box">
         <h3 className="text-lg">What we collect</h3>
         <p>
-          College email and date of birth to verify you. Your profile, to match you. Reports, to keep people safe. No contacts, no exact
+          {props.testing ? "Email" : "College email"} and date of birth to verify you. Your profile, to match you. Reports, to keep people safe. No contacts, no exact
           location, no ads, no trackers.
         </p>
         <p className="text-[13px] text-mute">

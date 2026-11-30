@@ -1,8 +1,15 @@
+import type { Metadata } from "next";
 import { Logo } from "@/components/logo";
 import { Header, Hero, Main, Steps } from "@/components/ui";
 import { testSignupUntil } from "@/lib/test-signup";
 import { istDateTime } from "@/lib/time";
 import { EmailForm, PasswordForms } from "./forms";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return (await testSignupUntil())
+    ? { title: "lowkey · Testing mode", description: "Help test lowkey: create an account with any email. 18+ only." }
+    : {};
+}
 
 export default async function JoinPage() {
   const testingUntil = await testSignupUntil();
