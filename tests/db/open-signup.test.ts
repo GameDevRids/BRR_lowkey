@@ -155,3 +155,39 @@ describe("removing test accounts before launch", () => {
     expect((await db.query("select 1 from public.photos where user_id = $1", [REAL.id])).rows).toHaveLength(1);
   });
 });
+
+describe("password accounts (created by the server with app_metadata.lowkey_test)", () => {
+  const PW = { lowkey_test: true };
+
+  it("are always test accounts, even with a real college email", async () => {
+    await db.exec(snippet("test_signup_on.sql"));
+    await createAuthUser(db, REAL.id, REAL.email, PW);
+    await createAuthUser(db, TEST.id, TEST.email, PW);
+    expect(await account(REAL.id)).toMatchObject({ is_test: true, college_name: "Northfield College" });
+    expect(await account(TEST.id)).toMatchObject({ is_test: true, college_name: "Northfield College" });
+  });
+
+  it("lock out when testing mode ends, college email or not", async () => {
+    await db.exec(snippet("test_signup_on.sql"));
+    await createAuthUser(db, REAL.id, REAL.email, PW);
+    await db.exec(snippet("test_signup_off.sql"));
+    expect((await account(REAL.id)).status).toBe("test_ended");
+  });
+
+  it("can't be created for a non-college email while testing mode is off", async () => {
+    expect(await errorOf(createAuthUser(db, TEST.id, TEST.email, PW))).toMatch(/domain not allowed/);
+  });
+
+  it("users can't flag themselves: app_metadata is never readable or writable by them", async () => {
+    await db.exec(snippet("test_signup_on.sql"));
+    await createAuthUser(db, REAL.id, REAL.email);
+    expect(await account(REAL.id)).toMatchObject({ is_test: false });
+    expect(await errorOf(as(db, "authenticated", REAL.id, (tx) => tx.query("update auth.users set raw_app_meta_data = '{}'")))).toMatch(/permission denied/);
+  });
+
+  it("the 0009 rename leaves exactly one setting, off by default", async () => {
+    const { rows } = await db.query("select test_signup_until from private.settings");
+    expect(rows).toEqual([{ test_signup_until: null }]);
+    expect(await errorOf(db.query("select open_signup_until from private.settings"))).toMatch(/does not exist/);
+  });
+});

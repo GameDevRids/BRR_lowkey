@@ -1,72 +1,56 @@
-# Testing mode (open signup)
+# Testing mode (email + password)
 
-Lets any email address sign up for a limited time so friends can test lowkey
-before launch. **Off by default.** It switches itself off at the end time.
+Lets anyone create an account with an email and password for a limited time,
+so friends can test lowkey before launch. No codes and no emails are sent.
+**Off by default.** It switches itself off at the end time.
 
 | | Testing mode on | Testing mode off |
 |---|---|---|
-| Real college email | Works as normal | Works as normal |
-| Any other email | Joins your chosen college as a **test account** | Refused |
-| Existing test accounts | Use the app normally | Locked out and hidden at once |
-| 18+ check, bans, reports, blocks, privacy rules | Unchanged | Unchanged |
-| `/join` | "Testing mode" label, wording for any email | Normal |
+| `/join` | "Testing mode" label; **Create account** and **Sign in** with email + password | College-email code flow, as normal |
+| Who can create an account | Any email (non-college emails join your chosen college) | Only the three colleges' emails, by code |
+| Accounts made with a password | Always **test accounts**, even with a college email | Locked out and hidden at once |
+| 18+ check, bans, reports, blocks, privacy rules, rate limits | Unchanged | Unchanged |
 
-Test accounts can see and match with real college accounts while the mode is
-on, and their cards say "verified student" like everyone else's. Only invite
-people you trust, and delete test accounts before real students join.
+- Accounts are created on the server with the Supabase admin API
+  (`email_confirm: true`), so nothing is emailed. Creating an account never
+  changes an existing one: an email that already exists is told to sign in.
+- Sign-in never works with an email alone, and every credential problem gets
+  the same "Wrong email or password." message. Server problems get their own.
+- Test accounts can see and match with real college accounts while the mode is
+  on, and their cards say "verified student". Only invite people you trust, and
+  delete test accounts before real students join.
 
 ## 1. Run the migration
 
-Read `supabase/migrations/0008_open_signup.sql`, then run it in the Supabase
-SQL editor (after 0001–0007).
+Run, in order, after reading each: `0008_open_signup.sql` (if not yet run) and
+`0009_test_signup.sql`. 0009 renames the setting to `test_signup_until`.
 
-## 2. Make sign-in codes reach any address (custom SMTP)
+## 2. Check Supabase allows password sign-in
 
-Supabase's built-in email only sends to members of your Supabase team, so
-testers outside the team get no code. Use your own SMTP. A Gmail app password
-is fine for testing (Gmail allows about 500 emails a day).
-
-1. On the Google account you'll send from, turn on **2-Step Verification**
-   (myaccount.google.com → Security).
-2. Create an **app password**: myaccount.google.com/apppasswords → name it
-   "lowkey Supabase" → copy the 16-character password. **Paste it only into
-   Supabase. Never into chat, code, `.env` files or git.**
-3. Supabase → **Authentication → Emails → SMTP Settings** → Enable custom SMTP:
-   - Sender email: your Gmail address
-   - Sender name: `lowkey`
-   - Host: `smtp.gmail.com`
-   - Port: `465`
-   - Username: your Gmail address
-   - Password: the app password
-4. Supabase → **Authentication → Rate Limits**: set "emails sent per hour" to
-   what testing needs (for example 30–60).
-5. Check the **Magic Link** template still sends `{{ .Token }}` (the 6-digit code).
-6. Test: sign up with an address outside your Supabase team, such as a friend's
-   or a second personal address. If nothing arrives, check spam, then
-   Supabase → Logs → Auth for the SMTP error.
-
-When testing ends, switch to a proper provider (SES, Resend) before launch and
-delete the app password at myaccount.google.com/apppasswords.
+Supabase → **Authentication → Sign In / Providers → Email**: enabled (it is by
+default). Set **Minimum password length** to 8. Nothing else to change: the
+server confirms emails itself, so "Confirm email" can stay on for the normal
+flow.
 
 ## 3. Turn testing mode on (7 days)
 
-Run `supabase/snippets/open_signup_on.sql`:
+Run `supabase/snippets/test_signup_on.sql`:
 
 ```sql
 update private.settings
-   set open_signup_until = now() + interval '7 days',
+   set test_signup_until = now() + interval '7 days',
        test_college_id = 1;
 ```
 
-`test_college_id` is the college test accounts join (1, 2 or 3). It ends by
-itself after 7 days; run the same SQL again to extend it.
+`test_college_id` is the college non-college emails join (1, 2 or 3). It ends
+by itself after 7 days; run the same SQL again to extend it.
 
 ## 4. Turn it off early
 
-Run `supabase/snippets/open_signup_off.sql`:
+Run `supabase/snippets/test_signup_off.sql`:
 
 ```sql
-update private.settings set open_signup_until = null;
+update private.settings set test_signup_until = null;
 ```
 
 ## 5. Before launch: delete every test account
@@ -85,3 +69,28 @@ update private.settings set open_signup_until = null;
 
 The audit log keeps its entries for these accounts (ids only, no personal
 data); it is append-only by design.
+
+## Two test accounts that can see and chat with each other
+
+Use two browsers (or one normal and one private window) so each stays signed in.
+
+| | Account A | Account B |
+|---|---|---|
+| Email (any, not checked) | `a.tester@example.com` | `b.tester@example.com` |
+| I am | Woman | Man |
+| Show me | Men | Women |
+
+1. In window A, open `/join` → **Create account** → email + 8-character
+   password. Enter a date of birth 18+ years ago, turn on both switches, then add
+   a nickname, the gender and "show me" above, and one photo.
+2. Do the same for B in window B.
+3. Both are in the same test college. Leave **Hide people from my own college**
+   off (Safety), or they won't see each other.
+4. In each window, like the other person's card. The second like shows
+   "It's a match".
+5. A woman–man match means A (the woman) sends the first message, within 24
+   hours. Open **Chats** in A, send a message, then reply from B.
+6. Calls appear once both have chatted, if LiveKit is configured.
+
+If a card doesn't appear: check both finished onboarding and have a photo,
+neither is paused, and each one's "show me" includes the other's gender.

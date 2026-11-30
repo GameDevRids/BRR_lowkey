@@ -15,7 +15,7 @@ private Storage) and LiveKit for voice calls.
 | [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) | Threats, mitigations and residual risks |
 | [docs/RETENTION.md](docs/RETENTION.md) | What is kept, for how long, and why (draft) |
 | [docs/BREACH_RESPONSE.md](docs/BREACH_RESPONSE.md) | Breach runbook and notification clocks (draft) |
-| [docs/TESTING_MODE.md](docs/TESTING_MODE.md) | Temporary open signup for testers, SMTP set-up, removing test accounts |
+| [docs/TESTING_MODE.md](docs/TESTING_MODE.md) | Temporary email + password sign-up for testers, removing test accounts |
 | [docs/AUDIT_2026-11.md](docs/AUDIT_2026-11.md) | November 2026 audit: fixes, open findings, feature plan |
 | [docs/legal/](docs/legal) | Privacy notice, Terms, Community Rules (drafts, shown in the app at `/legal/*`) |
 
@@ -85,7 +85,7 @@ To regenerate the PNG icons from `public/icon.svg`: `node scripts/icons.mjs`.
 Migrations are run by hand. Read each one first.
 
 1. Create the project in **Mumbai (ap-south-1)**.
-2. SQL editor: run each file in `supabase/migrations/` in order (0001 to 0008), then
+2. SQL editor: run each file in `supabase/migrations/` in order (0001 to 0009), then
    `supabase/seed.sql` (fake `.test` colleges; replace with the real colleges and
    domains before launch). 0002 creates the private `photos` Storage bucket,
    0004 the private `voice` bucket. Enable the `pg_cron` extension before 0004
