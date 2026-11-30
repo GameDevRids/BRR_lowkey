@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Onest } from "next/font/google";
+import { Inter } from "next/font/google";
 import { connection } from "next/server";
 import { CallProvider } from "@/components/call-provider";
+import { Dock } from "@/components/dock";
 import { ServiceWorkerRegister } from "@/components/sw-register";
 import { testSignupUntil } from "@/lib/test-signup";
 import "./globals.css";
 
-const onest = Onest({ variable: "--font-onest", subsets: ["latin"], weight: ["400", "600", "700"] });
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"], weight: ["400", "600", "700"] });
 
 const base: Metadata = {
   title: "lowkey",
@@ -29,7 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#140b24",
+  themeColor: "#07070b",
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
@@ -41,10 +42,14 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   // and nothing private is ever prerendered.
   await connection();
   return (
-    <html lang="en" className={`${onest.variable} antialiased`}>
+    <html lang="en" className={`${inter.variable} antialiased`}>
       <body>
         <CallProvider>
-          <div className="app-frame">{children}</div>
+          <div className="app-frame">
+            {children}
+            {/* In the layout, not each page, so it stays mounted and its pill can slide between tabs. */}
+            <Dock />
+          </div>
         </CallProvider>
         <ServiceWorkerRegister />
       </body>

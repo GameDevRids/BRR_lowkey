@@ -1,22 +1,22 @@
 @import "tailwindcss";
 
-/* lowkey design tokens, taken from the lowkey.html reference (dark only). */
+/* lowkey design tokens: "Liquid Glass" over an obsidian canvas (dark only). */
 @theme {
-  --color-bg: #140b24;
-  --color-ink: #0e0719;
-  --color-text: #f7f2ff;
-  --color-mute: #b6a8d4;
-  --color-faint: #8f81ad;
+  --color-bg: #07070b;
+  --color-ink: #07070b;
+  --color-text: #f8fafc;
+  --color-mute: rgb(248 250 252 / 0.65);
+  --color-faint: rgb(248 250 252 / 0.45);
   --color-coral: #ff6b8b;
   --color-violet: #8b6cff;
   --color-cyan: #5ee7e0;
   --color-plum: #1a0b2e;
-  --color-sheet: #23153c;
-  --color-card: #241640;
+  --color-sheet: #14121d;
+  --color-card: #15131f;
   --color-danger: #ff9db0;
-  --color-glass: rgb(255 255 255 / 0.08);
-  --color-line: rgb(255 255 255 / 0.14);
-  --font-sans: var(--font-onest), system-ui, sans-serif;
+  --color-glass: rgb(255 255 255 / 0.07);
+  --color-line: rgb(255 255 255 / 0.15);
+  --font-sans: var(--font-inter), -apple-system, "SF Pro Display", system-ui, sans-serif;
   --radius-field: 18px;
   --radius-box: 26px;
   --radius-card: 34px;
@@ -58,7 +58,9 @@ body {
   }
 }
 
-/* Phone-width frame with the violet and coral glows. */
+/* Phone-width frame. Behind it, three soft colour orbs (violet, indigo,
+   magenta) drift slowly, so the glass above picks up shifting colour. They
+   move with transform only (GPU-composited) and stand still for reduced motion. */
 @utility app-frame {
   width: 100%;
   max-width: 430px;
@@ -67,10 +69,30 @@ body {
   display: flex;
   flex-direction: column;
   position: relative;
-  background:
-    radial-gradient(90% 45% at 100% 0, rgb(139 108 255 / 0.34), transparent),
-    radial-gradient(80% 40% at 0 100%, rgb(255 107 139 / 0.22), transparent),
-    var(--color-bg);
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: fixed;
+    inset: -20%;
+    max-width: 430px;
+    margin-inline: auto;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(32% 26% at 78% 12%, rgb(124 92 255 / 0.42), transparent 70%),
+      radial-gradient(30% 24% at 18% 46%, rgb(79 70 229 / 0.3), transparent 70%),
+      radial-gradient(34% 26% at 70% 86%, rgb(217 70 239 / 0.22), transparent 70%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-frame::before {
+    animation: orbs-drift 38s ease-in-out infinite alternate;
+  }
+  @keyframes orbs-drift {
+    to {
+      transform: translate3d(-4%, 5%, 0) rotate(8deg);
+    }
+  }
 }
 @utility grad-text {
   background: var(--grad);
@@ -78,10 +100,14 @@ body {
   background-clip: text;
   color: transparent;
 }
+/* Frosted glass with a hair-thin rim and a specular highlight on the top edge. */
 @utility glass {
   background: var(--color-glass);
   border: 1px solid var(--color-line);
-  backdrop-filter: blur(20px);
+  box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.22);
+  /* Standard property only: the build adds -webkit- for Safari. Writing both made
+     it keep just the prefixed one, which Chrome ignores. */
+  backdrop-filter: blur(24px) saturate(150%);
 }
 @utility box {
   @apply glass flex flex-col gap-3 rounded-box p-[18px];
@@ -89,7 +115,7 @@ body {
 /* Buttons look like glass but don't blur what's behind them: a live blur per
    button made every frame re-blur the page under each one. */
 @utility btn {
-  @apply inline-flex border border-line bg-glass items-center justify-center gap-2 rounded-full px-[18px] py-[11px] font-semibold transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-40;
+  @apply inline-flex border border-line bg-glass shadow-[inset_0_1px_0_0_rgb(255_255_255/0.18)] items-center justify-center gap-2 rounded-full px-[18px] py-[11px] font-semibold transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-40;
 }
 @utility btn-main {
   @apply btn border-0 text-plum;
@@ -130,6 +156,32 @@ body {
   }
   &:checked::before {
     translate: 18px 0;
+  }
+}
+/* Native <details> accordion in a glass card. */
+@utility accordion {
+  @apply glass block rounded-box px-[18px] py-[15px];
+  /* Block, not flex: browsers don't lay out a closed <details> as flex reliably. */
+  & > :not(summary) {
+    margin-top: 12px;
+  }
+  & > summary {
+    @apply flex cursor-pointer list-none items-center justify-between text-lg font-semibold;
+  }
+  & > summary::-webkit-details-marker {
+    display: none;
+  }
+  & > summary::after {
+    content: "";
+    width: 9px;
+    height: 9px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform 0.2s;
+  }
+  &[open] > summary::after {
+    transform: rotate(225deg);
   }
 }
 @utility chip {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Dock } from "@/components/dock";
+import { InstallTip } from "@/app/join/install-tip";
 import { Header, Main } from "@/components/ui";
 import { requireAccount } from "@/lib/account";
 import { loadDeck } from "@/lib/deck";
@@ -35,8 +35,8 @@ export default async function HomePage() {
         ) : (
           <Deck initial={cards} colleges={(colleges ?? []) as { id: number; short_name: string }[]} />
         )}
+        <InstallTip hasMatch={false} />
       </Main>
-      <Dock current="/home" />
     </>
   );
 }

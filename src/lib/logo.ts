@@ -14,4 +14,4 @@ export const LOGO_SMALL_STROKE = 7.5;
 
 /** The app gradient (globals.css --grad) and the dark background. */
 export const GRAD = [["0", "#ff6b8b"], [".55", "#b66cff"], ["1", "#7c8cff"]] as const;
-export const BG = "#140b24";
+export const BG = "#07070b";

@@ -1,4 +1,3 @@
-import { Dock } from "@/components/dock";
 import { Header, Main } from "@/components/ui";
 
 /** Shown at once while a page loads on the server, so a tap never looks ignored. */
@@ -13,7 +12,6 @@ export default function Loading() {
           <div className="h-12 rounded-full bg-white/[0.06]" />
         </div>
       </Main>
-      <Dock />
     </>
   );
 }

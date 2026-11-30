@@ -5,6 +5,24 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 type InstallPrompt = Event & { prompt: () => Promise<void> };
 
 const KEY = "lk_install_tip_dismissed"; // a UI preference only, no personal data
+const VISITS = "lk_visits"; // how many separate visits, to offer install from the 2nd one
+
+// Count this visit once per browser session (when this file first loads).
+if (typeof window !== "undefined") {
+  try {
+    if (!sessionStorage.getItem(VISITS)) {
+      sessionStorage.setItem(VISITS, "1");
+      localStorage.setItem(VISITS, String(Number(localStorage.getItem(VISITS) ?? 0) + 1));
+    }
+  } catch {}
+}
+const visits = () => {
+  try {
+    return Number(localStorage.getItem(VISITS) ?? 0);
+  } catch {
+    return 0;
+  }
+};
 const noSubscribe = () => () => {};
 const where = (): "hide" | "ios" | "other" => {
   try {
@@ -21,9 +39,12 @@ const where = (): "hide" | "ios" | "other" => {
  * "Download the web app" tip. Android and desktop get an Install button (the
  * browser's own install prompt); iPhone gets the Share > Add to Home Screen
  * steps. Hidden once installed, after dismissing, and where install isn't offered.
+ * Inside the app, pass `hasMatch`: then it only shows after a first match or
+ * from the second visit, not to someone who just arrived.
  */
-export function InstallTip() {
+export function InstallTip({ hasMatch }: { hasMatch?: boolean } = {}) {
   const env = useSyncExternalStore(noSubscribe, where, () => "hide" as const);
+  const returning = useSyncExternalStore(noSubscribe, () => visits() >= 2, () => false);
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
   const [hidden, setHidden] = useState(false);
 
@@ -42,6 +63,7 @@ export function InstallTip() {
   }, []);
 
   if (hidden || env === "hide" || (env === "other" && !prompt)) return null;
+  if (hasMatch !== undefined && !hasMatch && !returning) return null;
   const dismiss = () => {
     try {
       localStorage.setItem(KEY, "1");
