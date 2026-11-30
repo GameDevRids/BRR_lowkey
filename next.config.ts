@@ -25,6 +25,10 @@ const nextConfig: NextConfig = {
   experimental: {
     // Photos are up to 8 MB before re-encoding. Every other action stays small.
     serverActions: { bodySizeLimit: "9mb" },
+    // Tabs open instantly: a visited or prefetched page is reused in the browser's
+    // memory for 30 s (never in a shared cache: responses stay no-store). Actions
+    // that change data call revalidatePath, which clears it at once.
+    staleTimes: { dynamic: 30, static: 30 },
   },
   reactStrictMode: true,
   // The legal drafts are read from docs/legal at request time.

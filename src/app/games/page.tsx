@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Dock } from "@/components/dock";
 import { Header, Main } from "@/components/ui";
 import { requireAccount } from "@/lib/account";
 import { loadMatches } from "@/lib/deck";
@@ -40,7 +39,6 @@ export default async function GamesPage({ searchParams }: PageProps<"/games">) {
           </ul>
         )}
       </Main>
-      <Dock current="/games" />
     </>
   );
 }

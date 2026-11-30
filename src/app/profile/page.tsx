@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Dock } from "@/components/dock";
 import { ProfileCard } from "@/components/profile-card";
 import { Header, Main } from "@/components/ui";
 import { requireAccount } from "@/lib/account";
@@ -37,7 +36,6 @@ export default async function ProfilePage() {
           <button className="btn w-full">Sign out</button>
         </form>
       </Main>
-      <Dock current="/home" />
     </>
   );
 }

@@ -1,6 +1,6 @@
-/* eslint-disable @next/next/no-img-element -- photos use short-lived signed URLs */
 import Link from "next/link";
-import { Dock } from "@/components/dock";
+import { InstallTip } from "@/app/join/install-tip";
+import { Avatar } from "@/components/avatar";
 import { Header, Main } from "@/components/ui";
 import { requireAccount } from "@/lib/account";
 import { loadMatches } from "@/lib/deck";
@@ -25,13 +25,7 @@ export default async function ChatsPage() {
             {matches.map((m) => (
               <li key={m.matchId}>
                 <Link href={`/chats/${m.matchId}`} className="glass flex items-center gap-3.5 rounded-box p-3">
-                {m.photo ? (
-                  <img src={m.photo} alt="" className="size-14 flex-none rounded-full object-cover" />
-                ) : (
-                  <span className="grid size-14 flex-none place-items-center rounded-full text-[23px] font-bold text-plum" style={{ background: "var(--grad)" }}>
-                    {m.nickname.slice(0, 1).toUpperCase()}
-                  </span>
-                )}
+                <Avatar src={m.photo} name={m.nickname} />
                 <span className="min-w-0">
                   <b>
                     {m.nickname}, {m.age}
@@ -45,8 +39,8 @@ export default async function ChatsPage() {
           </ul>
         )}
         <p className="text-[13px] text-mute">Messages disappear 24 hours after they&apos;re sent, or after one view.</p>
+        <InstallTip hasMatch={matches.length > 0} />
       </Main>
-      <Dock current="/chats" />
     </>
   );
 }

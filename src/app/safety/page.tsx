@@ -1,4 +1,3 @@
-import { Dock } from "@/components/dock";
 import { Header, Main } from "@/components/ui";
 import { requireAccount } from "@/lib/account";
 import { userClient } from "@/lib/supabase/server";
@@ -27,7 +26,6 @@ export default async function SafetyPage() {
           testing={Boolean(testing)}
         />
       </Main>
-      <Dock current="/safety" />
     </>
   );
 }

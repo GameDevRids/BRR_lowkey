@@ -49,10 +49,14 @@ export function SafetyPanel(props: { paused: boolean; hideOwnCollege: boolean; g
           <span>Pause my profile (nobody new sees you; your chats stay)</span>
           <input className="switch" type="checkbox" checked={paused} disabled={pending} onChange={(e) => toggle("pause", e.target.checked)} />
         </label>
+        <p className="text-[13px] text-mute">Every chat already disappears 24 hours after sending, or after one view.</p>
+        <a className="btn" href="/api/me/export" download>
+          Download my data
+        </a>
       </div>
 
-      <div className="box">
-        <h3 className="text-lg">What we collect</h3>
+      <details className="accordion">
+        <summary>What we collect</summary>
         <p>
           {props.testing ? "Email" : "College email"} and date of birth to verify you. Your profile, to match you. Reports, to keep people safe. No contacts, no exact
           location, no ads, no trackers.
@@ -63,13 +67,10 @@ export function SafetyPanel(props: { paused: boolean; hideOwnCollege: boolean; g
             Privacy notice
           </Link>
         </p>
-        <a className="btn" href="/api/me/export" download>
-          Download my data
-        </a>
-      </div>
+      </details>
 
-      <div className="box">
-        <h3 className="text-lg">Complaints</h3>
+      <details className="accordion">
+        <summary>Complaints</summary>
         <p className="text-[13px] text-mute">
           Goes to our grievance officer. Intimate-image complaints are handled within 2 hours.{" "}
           <Link className="underline" href="/legal/grievance">
@@ -115,12 +116,13 @@ export function SafetyPanel(props: { paused: boolean; hideOwnCollege: boolean; g
             ))}
           </ul>
         )}
-      </div>
+      </details>
 
-      <div className="box">
+      <details className="accordion">
+        <summary>Feedback</summary>
         <label className="field">
-          Feedback
-          <textarea className="input min-h-20 resize-none" maxLength={2000} value={feedback} onChange={(e) => setFeedback(e.target.value)} placeholder="What should we fix or add?" />
+          What should we fix or add?
+          <textarea className="input min-h-20 resize-none" maxLength={2000} value={feedback} onChange={(e) => setFeedback(e.target.value)} placeholder="Bugs, ideas, anything" />
         </label>
         <button
           type="button"
@@ -136,7 +138,7 @@ export function SafetyPanel(props: { paused: boolean; hideOwnCollege: boolean; g
         >
           Send feedback
         </button>
-      </div>
+      </details>
 
       {props.isStaff && (
         <Link className="btn" href="/admin">
@@ -144,13 +146,16 @@ export function SafetyPanel(props: { paused: boolean; hideOwnCollege: boolean; g
         </Link>
       )}
 
-      <button type="button" className="btn" onClick={() => setConfirmDelete(true)}>
-        Delete my account and data
-      </button>
-      <p className="text-[13px] text-mute">
-        Deleting withdraws your consent and erases your profile, photos, matches and messages. Report evidence and complaint records are kept
-        as our retention policy says.
-      </p>
+      <details className="accordion">
+        <summary>Delete my account and data</summary>
+        <p className="text-[13px] text-mute">
+          Deleting withdraws your consent and erases your profile, photos, matches and messages. Report evidence and complaint records are kept
+          as our retention policy says.
+        </p>
+        <button type="button" className="btn" onClick={() => setConfirmDelete(true)}>
+          Delete my account and data
+        </button>
+      </details>
 
       {note ? (
         <p role="status" className="font-semibold text-cyan">
