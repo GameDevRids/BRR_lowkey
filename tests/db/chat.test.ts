@@ -56,24 +56,19 @@ beforeEach(async () => {
 });
 
 describe("sending", () => {
-  it("in a woman–man match the man waits for her first message", async () => {
-    expect((await send(M, wm, "hey")).result).toBe("not_your_move");
-    expect((await send(W, wm, "canteen maggi or tapri chai?")).result).toBe("ok");
-    expect((await send(M, wm, "chai, obviously")).result).toBe("ok");
+  it("either person can send first, in every match", async () => {
+    expect((await send(M, wm, "canteen maggi or tapri chai?")).result).toBe("ok");
+    expect((await send(W, wm, "chai, obviously")).result).toBe("ok");
     const { rows } = await db.query<{ opened: boolean }>("select opened_at is not null as opened from public.matches where id = $1", [wm]);
     expect(rows[0].opened).toBe(true);
   });
 
-  it("in other matches either person can start", async () => {
-    expect((await send(N, wn, "hi!")).result).toBe("ok");
-  });
-
-  it("refuses outsiders, overdue first moves, blocked matches and bad input", async () => {
+  it("refuses outsiders, ended matches, blocked matches and bad input", async () => {
     expect((await send(X, wm, "let me in")).result).toBe("no_match");
     expect((await send(W, wm, "   ")).result).toBe("bad_body");
     expect((await send(W, wm, "x".repeat(1001))).result).toBe("bad_body");
     expect((await send(W, wm, "hi", "forever")).result).toBe("bad_mode");
-    await db.query("update public.matches set opener_deadline = now() - interval '1 minute' where id = $1", [wm]);
+    await db.query("update public.matches set status = 'expired' where id = $1", [wm]);
     expect((await send(W, wm, "too late?")).result).toBe("expired");
     await db.query("insert into public.blocks (blocker, blocked) values ($1, $2)", [W.id, N.id]);
     expect((await send(N, wn, "hello?")).result).toBe("blocked");
@@ -159,7 +154,6 @@ describe("voice notes", () => {
     expect(
       await errorOf(as(db, "authenticated", N.id, (tx) => tx.query(`select public.register_voice_message('${N.id}', '${wn}', '${voicePath(wn)}', 1, '24h')`))),
     ).toMatch(/permission denied/);
-    expect((await registerVoice(M, wm, voicePath(wm))).result).toBe("not_your_move");
     expect((await registerVoice(X, wm, voicePath(wm))).result).toBe("no_match");
     expect((await registerVoice(N, wn, `${wm}/22222222-2222-4222-8222-000000000001.webm`)).result).toBe("bad_path");
     expect((await registerVoice(N, wn, "../../etc/passwd")).result).toBe("bad_path");
@@ -193,8 +187,8 @@ describe("the sweep", () => {
     await registerVoice(N, wn, voicePath(wn, 4), "once");
     await send(N, wn, "still fresh");
     await db.query("update public.messages set expires_at = now() - interval '1 second' where body is distinct from 'still fresh'");
-    // The woman never messaged Kabir, and her 24 hours are up.
-    await db.query("update public.matches set opener_deadline = now() - interval '1 minute' where id = $1", [wm]);
+    // This match has ended, so everything in it goes.
+    await db.query("update public.matches set status = 'expired' where id = $1", [wm]);
 
     const due = await sweep();
     expect(due.map((d) => d.path).sort()).toEqual([voicePath(wn, 3), voicePath(wn, 4)].sort());

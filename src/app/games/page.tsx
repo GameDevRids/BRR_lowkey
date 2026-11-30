@@ -1,28 +1,44 @@
+import Link from "next/link";
 import { Dock } from "@/components/dock";
 import { Header, Main } from "@/components/ui";
 import { requireAccount } from "@/lib/account";
+import { loadMatches } from "@/lib/deck";
+import { StartButtons } from "./start";
 
-const GAMES = [
-  ["This or that", "Pick sides and compare answers."],
-  ["Two truths, one lie", "Spot the fib."],
-  ["Campus bingo", "Fill the card together."],
-] as const;
-
-export default async function GamesPage() {
+export default async function GamesPage({ searchParams }: PageProps<"/games">) {
   await requireAccount("member");
+  const { match } = await searchParams;
+  const all = await loadMatches();
+  // From a chat: just that match.
+  const matches = typeof match === "string" ? all.filter((m) => m.matchId === match) : all;
   return (
     <>
       <Header />
       <Main>
-        <h2 className="text-[28px]">Games are coming</h2>
-        <p className="text-mute">Planned ice breakers to play with a match.</p>
-        {GAMES.map(([title, text]) => (
-          <div key={title} className="box">
-            <h3 className="text-lg">{title}</h3>
-            <p>{text}</p>
-            <span className="text-[13px] text-mute">Coming later</span>
+        <h2 className="text-[28px]">Games</h2>
+        <p className="text-mute">
+          Play with a match. <b>This or That</b>: pick sides, then compare. <b>Two Truths and a Lie</b>: spot their fib. Only
+          the two of you see a game, and it disappears with your chat after 24 hours.
+        </p>
+        {matches.length === 0 ? (
+          <div className="box">
+            <p>Games are for matches. Like a few people, and play once you match.</p>
+            <Link className="btn-main" href="/home">
+              Start swiping
+            </Link>
           </div>
-        ))}
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {matches.map((m) => (
+              <li key={m.matchId} className="glass flex flex-col gap-2.5 rounded-box p-3.5">
+                <b>
+                  {m.nickname}, {m.age}
+                </b>
+                <StartButtons matchId={m.matchId} name={m.nickname} />
+              </li>
+            ))}
+          </ul>
+        )}
       </Main>
       <Dock current="/games" />
     </>

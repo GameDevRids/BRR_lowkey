@@ -36,7 +36,7 @@ beforeEach(async () => {
 });
 
 describe("starting a call", () => {
-  it("needs messaging to have started (so she has made the first move)", async () => {
+  it("needs messaging to have started", async () => {
     expect((await start(M)).result).toBe("not_started");
     expect((await start(W)).result).toBe("not_started");
     await rpc(W, "public.send_message($1, 'hi', '24h')", [match]);

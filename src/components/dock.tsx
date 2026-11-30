@@ -14,7 +14,7 @@ const TABS = [
 ] as const;
 
 /** The floating glass dock from the reference. */
-export function Dock({ current }: { current: (typeof TABS)[number]["href"] }) {
+export function Dock({ current }: { current?: (typeof TABS)[number]["href"] }) {
   return (
     <nav className="glass sticky bottom-3.5 mx-3.5 mb-3.5 flex rounded-[30px] p-1.5">
       {TABS.map((t) => (

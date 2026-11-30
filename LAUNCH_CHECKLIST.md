@@ -18,7 +18,7 @@ Supabase project, LiveKit account, email provider or real phones.
 - [ ] Permission from the colleges to use their names (and whether they want to be involved)
 - [ ] Remove the fake `.test` domains from the production database
 
-## 3. Supabase set-up (read each migration, then run 0001 → 0007 in order)
+## 3. Supabase set-up (read each migration, then run 0001 → 0011 in order)
 
 - [ ] Enable `pg_cron` before 0004, or schedule `select count(*) from public.sweep_expired()` every 5 minutes afterwards
 - [ ] Run migrations 0001–0009 and the real seed
@@ -54,7 +54,7 @@ Supabase project, LiveKit account, email provider or real phones.
 - [ ] Voice notes: record and play on iOS Safari (MP4), Android Chrome (WebM), desktop
 - [ ] View-once: opens once, gone for both, can't reopen after refresh
 - [ ] Messages disappear at 24 hours; sweep deletes files
-- [ ] Woman-first: man can't send or call before her first message; match expires after 24 hours
+- [ ] Either person can message first after a match; calls open once someone has messaged
 - [ ] Calls: ring, answer, decline, missed after 45 s, hang-up ends for both; works on mobile data; block during a call cuts it
 - [ ] Hide-on-blur veil and watermark on iOS, Android, desktop; app switcher preview is covered
 - [ ] Installable PWA on Android and iOS (Add to Home Screen); service worker caches no pages or data (DevTools → Application → Cache Storage). Service worker registration could not be confirmed during development: `/sw.js` served correctly, but registration failed inside the Claude desktop app's built-in browser (likely that browser's limitation). Check in real Chrome and Safari
@@ -82,7 +82,7 @@ Supabase project, LiveKit account, email provider or real phones.
 - [ ] Retention periods in `docs/RETENTION.md` and `private.retention` / `private.deadlines`
 - [ ] Legal basis for keeping report evidence after the reported user deletes their account
 - [ ] Whether data export should include messages received from others
-- [ ] Whether a man–woman first-move rule and binary gender handling raise any discrimination concerns
+- [ ] Whether binary gender handling raises any discrimination concerns
 - [ ] Auto-hiding a profile on an intimate-image report (victim protection vs. false-report abuse)
 - [ ] Cross-border transfer if LiveKit or the email provider process data outside India
 - [ ] Data protection impact assessment

@@ -11,7 +11,7 @@ like and match with, report evidence, and their safety offline.
 | Scraping profiles | Deck returns public fields only, paged, rate limited; photo links expire in 120 s | 0003 | Slow, determined scraping by a member |
 | Learning who liked you / probing ids | Swipes unreadable; same answer for unseen and non-existent ids | 0003, 0006 | |
 | Stalking after a block | Blocks hide both ways, end matches and calls, stop re-matching | 0003, 0006 | Off-platform contact |
-| Woman-first rule bypass | Enforced in `send_message` / `can_call`; gender change limited to once in 30 days | 0002, 0004 | Gender is self-declared |
+| Woman-first rule bypass (rule removed in 0010; row kept for history) | Enforced in `send_message` / `can_call`; gender change limited to once in 30 days | 0002, 0004 | Gender is self-declared |
 | Disappearing messages surviving | RLS hides at expiry; sweep deletes rows and files; no offline cache; `no-store` | 0004, `public/sw.js` | Screenshots; backups' window; the other person's memory |
 | View-once replay | Content in a private table, returned once and deleted in the same transaction | 0004 | Screenshot or second device |
 | Screenshots and recordings | Viewer watermark, hide on blur, no copy. **Cannot be prevented in a browser** | chat UI | Accepted; disclosed to users |

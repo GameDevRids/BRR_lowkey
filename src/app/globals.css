@@ -86,8 +86,10 @@ body {
 @utility box {
   @apply glass flex flex-col gap-3 rounded-box p-[18px];
 }
+/* Buttons look like glass but don't blur what's behind them: a live blur per
+   button made every frame re-blur the page under each one. */
 @utility btn {
-  @apply glass inline-flex items-center justify-center gap-2 rounded-full px-[18px] py-[11px] font-semibold transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-40;
+  @apply inline-flex border border-line bg-glass items-center justify-center gap-2 rounded-full px-[18px] py-[11px] font-semibold transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-40;
 }
 @utility btn-main {
   @apply btn border-0 text-plum;

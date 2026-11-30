@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { as, createAuthUser, errorOf, freshDb, istDateOffset, pgArray, type Db } from "./harness";
+import { as, createAuthUser, errorOf, freshDb, istDateOffset, pgArray, runMigration, type Db } from "./harness";
 
 let db: Db;
 
@@ -119,34 +119,24 @@ describe("swiping and matching", () => {
     expect(await deck(ANANYA)).toEqual([KABIR.id, SAM.id].sort());
   });
 
-  it("a mutual like makes a woman-first match with a 24h deadline", async () => {
+  it("a mutual like makes a match either person can start, with no deadline", async () => {
     expect((await swipe(KABIR, ANANYA.id, true)).result).toBe("liked");
     const r = await swipe(ANANYA, KABIR.id, true);
-    expect(r.result).toBe("match");
-    expect((r as { i_move?: string }).i_move).toBe("me");
-    const { rows } = await db.query<{ hours: number }>(
-      "select round(extract(epoch from opener_deadline - created_at) / 3600) as hours from public.matches",
-    );
-    expect(Number(rows[0].hours)).toBe(24);
-    expect(await matches(ANANYA)).toEqual([{ user_id: KABIR.id, i_move: "me", nickname: "kabir" }]);
-    expect(await matches(KABIR)).toEqual([{ user_id: ANANYA.id, i_move: "them", nickname: "ananya" }]);
+    expect(r).toMatchObject({ result: "match", i_move: "either" });
+    const { rows } = await db.query("select first_mover::text, opener_deadline from public.matches");
+    expect(rows).toEqual([{ first_mover: "either", opener_deadline: null }]);
+    expect(await matches(ANANYA)).toEqual([{ user_id: KABIR.id, i_move: "either", nickname: "kabir" }]);
+    expect(await matches(KABIR)).toEqual([{ user_id: ANANYA.id, i_move: "either", nickname: "ananya" }]);
     expect(await deck(ANANYA)).not.toContain(KABIR.id);
   });
 
-  it("other matches let either person start", async () => {
-    await swipe(SAM, ANANYA.id, true);
-    expect((await swipe(ANANYA, SAM.id, true)).result).toBe("match");
-    expect((await matches(SAM))[0].i_move).toBe("either");
-  });
-
-  it("an overdue woman-first match disappears, and the sweep marks it expired", async () => {
+  it("a quiet match never expires for lack of a first message", async () => {
     await swipe(KABIR, ANANYA.id, true);
     await swipe(ANANYA, KABIR.id, true);
-    await db.query("update public.matches set opener_deadline = now() - interval '1 minute'");
-    expect(await matches(ANANYA)).toEqual([]);
-    expect(await matches(KABIR)).toEqual([]);
+    await db.query("update public.matches set created_at = now() - interval '30 days'");
     const swept = await as(db, "service_role", null, (tx) => tx.query<{ n: number }>("select public.expire_overdue_matches() as n"));
-    expect(swept.rows[0].n).toBe(1);
+    expect(swept.rows[0].n).toBe(0);
+    expect(await matches(KABIR)).toHaveLength(1);
     expect(
       await errorOf(as(db, "authenticated", ANANYA.id, (tx) => tx.query("select public.expire_overdue_matches()"))),
     ).toMatch(/permission denied/);
@@ -216,5 +206,23 @@ describe("privacy of swipes and matches", () => {
     await db.query("insert into public.blocks (blocker, blocked) values ($1, $2)", [ANANYA.id, KABIR.id]);
     expect(await matches(ANANYA)).toEqual([]);
     expect(await matches(KABIR)).toEqual([]);
+  });
+});
+
+describe("0010: either person can message first", () => {
+  it("opens up woman-first matches that existed before it ran", async () => {
+    db = await freshDb("0010");
+    for (const p of [ANANYA, KABIR]) await makeMember(p);
+    await swipe(KABIR, ANANYA.id, true);
+    const m = (await swipe(ANANYA, KABIR.id, true)) as { match_id: string; i_move?: string };
+    expect(m.i_move).toBe("me"); // the old rule, before 0010
+    const kabirSends = () =>
+      as(db, "authenticated", KABIR.id, (tx) => tx.query<{ r: { result: string } }>("select public.send_message($1, 'hi', '24h') as r", [m.match_id])).then((r) => r.rows[0].r.result);
+    expect(await kabirSends()).toBe("not_your_move");
+
+    await runMigration(db, "0010_open_messaging.sql");
+    const { rows } = await db.query("select first_mover::text, opener_deadline from public.matches");
+    expect(rows).toEqual([{ first_mover: "either", opener_deadline: null }]);
+    expect(await kabirSends()).toBe("ok");
   });
 });

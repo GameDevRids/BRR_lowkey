@@ -16,10 +16,10 @@ const AUTHENTICATED_ALLOWED = [
   "admin_audit_log", "admin_ban_user", "admin_feedback", "admin_grievance", "admin_log_order", "admin_queue",
   "admin_report", "admin_unlock_age", "admin_update_grievance", "admin_update_report",
   "answer_call", "block_user", "caller_room_ok", "complete_onboarding", "delete_my_photo", "end_call",
-  "file_grievance", "get_deck", "in_live_match", "is_active_member", "my_account", "my_data_export",
-  "my_grievances", "my_matches", "my_photo_count", "my_staff_role", "open_view_once", "prepare_account_deletion",
+  "file_grievance", "game_state", "get_deck", "guess_lie", "in_live_match", "is_active_member", "my_account", "my_data_export",
+  "my_grievances", "my_matches", "my_photo_count", "my_staff_role", "open_view_once", "play_this_or_that", "play_two_truths", "prepare_account_deletion",
   "reorder_my_photos", "report_user", "save_my_profile", "send_feedback", "send_message", "set_visibility",
-  "start_call", "swipe", "unmatch", "voice_path_for",
+  "start_call", "start_game", "swipe", "unmatch", "voice_path_for",
 ].sort();
 
 // Functions only the server (service role) may call.
