@@ -2,7 +2,7 @@ import Link from "next/link";
 import { InstallTip } from "@/app/join/install-tip";
 import { Avatar } from "@/components/avatar";
 import { Slide } from "@/components/slide";
-import { Header, Main } from "@/components/ui";
+import { EmptyState, Header, Main } from "@/components/ui";
 import { requireAccount } from "@/lib/account";
 import { loadMatches } from "@/lib/deck";
 
@@ -16,12 +16,12 @@ export default async function ChatsPage() {
         <Slide>
         <h2 className="text-[28px]">Chats</h2>
         {matches.length === 0 ? (
-          <div className="box">
-            <p>No matches yet. Like a few people and they show up here.</p>
-            <Link className="btn-main" href="/home">
+          <EmptyState icon="M12 4.6c4.3 0 7.8 2.8 7.8 6.3S16.3 17.2 12 17.2c-.9 0-1.8-.1-2.6-.4L5.6 18.6l1-3C5.3 14.4 4.2 12.8 4.2 10.9c0-3.5 3.5-6.3 7.8-6.3z" title="No chats yet">
+            <p className="text-mute">Like a few people. When it&apos;s mutual, your chat shows up here.</p>
+            <Link className="btn-main mt-1 w-full" href="/home">
               Start swiping
             </Link>
-          </div>
+          </EmptyState>
         ) : (
           <ul className="flex flex-col gap-2">
             {matches.map((m) => (

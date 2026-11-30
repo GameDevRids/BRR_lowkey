@@ -44,7 +44,7 @@ export function OrderForm() {
         What must be removed or done
         <textarea className="input min-h-24 resize-none" required maxLength={4000} value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
-      <button className="btn-alt" disabled={pending}>
+      <button className="btn-alt" disabled={pending} aria-busy={pending}>
         Log order
       </button>
       {msg && (

@@ -32,7 +32,7 @@ export function ReportActions({ reportId, reportedUser, canBan }: { reportId: st
       {reportedUser && canBan && (
         <>
           <input className="input" maxLength={200} placeholder="Ban reason (kept in the audit log)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Ban reason" />
-          <button type="button" className="btn border-0 bg-coral text-plum" disabled={pending || reason.trim().length < 3} onClick={() => act(banUser(reportedUser, reason))}>
+          <button type="button" className="btn-danger" disabled={pending || reason.trim().length < 3} onClick={() => act(banUser(reportedUser, reason))}>
             Ban this user
           </button>
         </>

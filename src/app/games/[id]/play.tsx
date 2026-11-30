@@ -94,14 +94,14 @@ function ThisOrThat({ state, name, pending, onSubmit }: { state: GameState; name
                 type="button"
                 aria-pressed={picks[i] === side}
                 onClick={() => setPicks((p) => p.map((v, j) => (j === i ? side : v)))}
-                className="btn flex-1 aria-pressed:border-text aria-pressed:bg-text aria-pressed:text-plum"
+                className="btn flex-1 pill"
               >
                 {option}
               </button>
             ))}
           </fieldset>
         ))}
-        <button className="btn-main" disabled={pending || picks.some((p) => p === undefined)}>
+        <button className="btn-main" aria-busy={pending} disabled={pending || picks.some((p) => p === undefined)}>
           {pending ? "Saving…" : "Lock in my picks"}
         </button>
       </form>
@@ -174,7 +174,7 @@ function TwoTruths({
             </label>
           </div>
         ))}
-        <button className="btn-main" disabled={pending || lie === null || lines.some((l) => !l.trim())}>
+        <button className="btn-main" aria-busy={pending} disabled={pending || lie === null || lines.some((l) => !l.trim())}>
           {pending ? "Saving…" : "Lock in"}
         </button>
       </form>

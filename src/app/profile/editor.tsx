@@ -206,7 +206,7 @@ export function ProfileEditor({ profile, photos, setup }: { profile: Profile | n
 
         <ErrorText>{saveState.error}</ErrorText>
         {saveState.ok && !setup ? <p className="font-semibold text-cyan">Saved.</p> : null}
-        <button className="btn-main" disabled={saving}>
+        <button className="btn-main" disabled={saving} aria-busy={saving} data-state={saveState.ok && !setup ? "done" : undefined}>
           {saving ? "Saving…" : "Save profile"}
         </button>
       </form>

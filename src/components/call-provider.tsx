@@ -243,7 +243,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
             >
               {active.muted ? "Unmute" : "Mute"}
             </button>
-            <button type="button" className="btn border-0 bg-coral text-plum" onClick={() => void hangUp()}>
+            <button type="button" className="btn-danger" onClick={() => void hangUp()}>
               End call
             </button>
         </Sheet>

@@ -26,7 +26,7 @@ export function EmailForm() {
         We send a 6-digit code to check you study at one of the three colleges. Your email is never shown to anyone.
       </p>
       <ErrorText>{state.error}</ErrorText>
-      <button className="btn-main" disabled={pending}>
+      <button className="btn-main" disabled={pending} aria-busy={pending}>
         {pending ? "Sending…" : "Send my code"}
       </button>
       <p className="text-[13px] text-mute">
@@ -59,7 +59,7 @@ export function PasswordForms() {
             type="button"
             aria-pressed={mode === v}
             onClick={() => setMode(v)}
-            className="btn flex-1 px-[15px] py-2 text-[13px] aria-pressed:border-text aria-pressed:bg-text aria-pressed:text-plum"
+            className="btn flex-1 px-[15px] py-2 text-[13px] pill"
           >
             {label}
           </button>
@@ -84,7 +84,7 @@ export function PasswordForms() {
         </label>
         {isCreate && <p className="text-[13px] text-mute">At least 8 characters. Your email is never shown to anyone.</p>}
         <ErrorText>{isCreate ? createState.error : signInState.error}</ErrorText>
-        <button className="btn-main" disabled={pending}>
+        <button className="btn-main" disabled={pending} aria-busy={pending}>
           {pending ? "One moment…" : isCreate ? "Create account" : "Sign in"}
         </button>
       </form>
@@ -115,7 +115,7 @@ export function CodeForm() {
         />
       </label>
       <ErrorText>{state.error}</ErrorText>
-      <button className="btn-main" disabled={pending}>
+      <button className="btn-main" disabled={pending} aria-busy={pending}>
         {pending ? "Checking…" : "Verify"}
       </button>
       <Link className="btn" href="/join">

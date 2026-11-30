@@ -49,7 +49,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <CallProvider>
           <div className="app-frame">
-            {children}
+            {/* The page the dock's tab swipe moves. pan-y keeps vertical scrolling and pinch zoom native. */}
+            <div id="tab-page" className="flex flex-1 flex-col [touch-action:pan-y_pinch-zoom]">
+              {children}
+            </div>
             {/* In the layout, not each page, so it stays mounted and its pill can slide between tabs. */}
             <Dock />
           </div>
