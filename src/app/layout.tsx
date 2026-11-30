@@ -3,11 +3,12 @@ import { Onest } from "next/font/google";
 import { connection } from "next/server";
 import { CallProvider } from "@/components/call-provider";
 import { ServiceWorkerRegister } from "@/components/sw-register";
+import { testSignupUntil } from "@/lib/test-signup";
 import "./globals.css";
 
 const onest = Onest({ variable: "--font-onest", subsets: ["latin"], weight: ["400", "600", "700"] });
 
-export const metadata: Metadata = {
+const base: Metadata = {
   title: "lowkey",
   description: "Dating for verified students of three colleges. 18+ only.",
   applicationName: "lowkey",
@@ -21,6 +22,11 @@ export const metadata: Metadata = {
   },
   robots: { index: false, follow: false },
 };
+
+// While testing mode is on, anyone can join with any email, so don't promise college verification.
+export async function generateMetadata(): Promise<Metadata> {
+  return (await testSignupUntil()) ? { ...base, description: "Help test lowkey: create an account with any email. 18+ only." } : base;
+}
 
 export const viewport: Viewport = {
   themeColor: "#140b24",
