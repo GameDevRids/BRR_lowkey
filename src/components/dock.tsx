@@ -34,7 +34,7 @@ export function DockBar({ path }: { path: string }) {
   const at = TABS.findIndex((t) => t.href === (path === "/profile" ? "/home" : path));
   if (at < 0) return null;
   return (
-    <nav aria-label="Main" className="glass sticky bottom-4 z-20 mx-4 mb-4 rounded-full p-1.5 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.22),0_10px_30px_rgb(0_0_0/0.45)]">
+    <nav aria-label="Main" className="glass sticky bottom-[max(16px,env(safe-area-inset-bottom))] z-20 mx-4 mb-[max(16px,env(safe-area-inset-bottom))] rounded-full p-1.5 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.22),0_10px_30px_rgb(0_0_0/0.45)]">
       <div className="relative flex">
         {/* The sliding "liquid" pill behind the active tab. */}
         <span
@@ -48,7 +48,7 @@ export function DockBar({ path }: { path: string }) {
             href={t.href}
             prefetch={t.prefetch}
             aria-current={t.href === path ? "page" : undefined}
-            className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-full px-0.5 py-[7px] text-[11px] transition-[color,transform] active:scale-95 ${
+            className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-full px-0.5 py-[7px] text-[11px] press ${
               t.href === path ? "text-white" : "text-mute"
             }`}
           >

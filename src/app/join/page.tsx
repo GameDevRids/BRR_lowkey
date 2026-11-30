@@ -29,7 +29,7 @@ export default async function JoinPage() {
         ) : (
           <Hero title="Crushes stay on campus.">Dating for verified students of three colleges. 18+ only.</Hero>
         )}
-        {testingUntil ? <PasswordForms /> : <EmailForm />}
+        <div className="box">{testingUntil ? <PasswordForms /> : <EmailForm />}</div>
         <InstallTip />
       </Main>
     </>

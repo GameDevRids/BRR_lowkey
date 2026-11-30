@@ -26,7 +26,7 @@ export default async function AdminQueue() {
 
   const row = (i: Item) => (
     <li key={`${i.kind}-${i.id}`}>
-      <Link href={`/admin/${i.kind === "report" ? "reports" : "grievances"}/${i.id}`} className="glass flex flex-col gap-1 rounded-box p-3">
+      <Link href={`/admin/${i.kind === "report" ? "reports" : "grievances"}/${i.id}`} className="surface flex flex-col gap-1 rounded-box p-3">
         <span className="flex items-center justify-between gap-2">
           <b>{LABEL[i.category] ?? i.category}</b>
           <Countdown due={i.due_at} />

@@ -72,7 +72,7 @@ export function InstallTip({ hasMatch }: { hasMatch?: boolean } = {}) {
   };
 
   return (
-    <aside className="glass flex flex-col gap-2.5 rounded-box p-4" aria-label="Install lowkey">
+    <aside className="surface flex flex-col gap-2.5 rounded-box p-4" aria-label="Install lowkey">
       <div className="flex items-start justify-between gap-3">
         <b>Download the web app for a better experience</b>
         <button type="button" onClick={dismiss} aria-label="Dismiss install tip" className="-mt-1 -mr-1 px-2 text-xl leading-none text-mute">

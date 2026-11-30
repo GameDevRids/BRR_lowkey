@@ -6,7 +6,7 @@
   --color-ink: #07070b;
   --color-text: #f8fafc;
   --color-mute: rgb(248 250 252 / 0.65);
-  --color-faint: rgb(248 250 252 / 0.45);
+  --color-faint: rgb(248 250 252 / 0.55); /* placeholders: ~5.8:1 on our surfaces (WCAG AA) */
   --color-coral: #ff6b8b;
   --color-violet: #8b6cff;
   --color-cyan: #5ee7e0;
@@ -31,6 +31,9 @@ html,
 body {
   background: var(--color-ink);
   color: var(--color-text);
+  /* Feels like an app: no grey flash on tap, no rubber-band pull on the page. */
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
 }
 
 body {
@@ -100,22 +103,48 @@ body {
   background-clip: text;
   color: transparent;
 }
-/* Frosted glass with a hair-thin rim and a specular highlight on the top edge. */
+/*
+ * Two materials, so the screen never stacks blurs:
+ *  - glass:   real frosted blur, for chrome that floats over content (header
+ *             bar, dock, composer, sheets, call screen). A few per screen.
+ *  - surface: the same rim, top highlight and sheen, but no blur, for
+ *             everything inside the scrolling content (cards, inputs, bubbles).
+ * Both turn solid for reduced transparency and on weak devices (html.lite).
+ */
 @utility glass {
-  background: var(--color-glass);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.05));
   border: 1px solid var(--color-line);
-  box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.22);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.24),
+    0 12px 32px rgb(0 0 0 / 0.35);
   /* Standard property only: the build adds -webkit- for Safari. Writing both made
      it keep just the prefixed one, which Chrome ignores. */
-  backdrop-filter: blur(24px) saturate(150%);
+  backdrop-filter: blur(24px) saturate(160%);
+}
+@utility surface {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.045));
+  border: 1px solid var(--color-line);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.18),
+    0 6px 20px rgb(0 0 0 / 0.22);
+}
+/* A translucent bar for the top of a screen (iOS navigation bar style). */
+@utility bar {
+  background: rgb(10 9 16 / 0.62);
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  backdrop-filter: blur(24px) saturate(160%);
+  padding-top: max(14px, env(safe-area-inset-top));
 }
 @utility box {
-  @apply glass flex flex-col gap-3 rounded-box p-[18px];
+  @apply surface flex flex-col gap-3 rounded-box p-[18px];
 }
-/* Buttons look like glass but don't blur what's behind them: a live blur per
-   button made every frame re-blur the page under each one. */
+/* Press feedback: a quick spring down and back (transform only). */
+@utility press {
+  @apply transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-[0.96] motion-reduce:transition-none;
+}
+/* Buttons look like glass but never blur what's behind them. */
 @utility btn {
-  @apply inline-flex border border-line bg-glass shadow-[inset_0_1px_0_0_rgb(255_255_255/0.18)] items-center justify-center gap-2 rounded-full px-[18px] py-[11px] font-semibold transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-40;
+  @apply surface press inline-flex items-center justify-center gap-2 rounded-full px-[18px] py-[11px] font-semibold disabled:cursor-not-allowed disabled:opacity-40;
 }
 @utility btn-main {
   @apply btn border-0 text-plum;
@@ -128,8 +157,9 @@ body {
 @utility field {
   @apply flex flex-col gap-2 text-sm font-semibold;
 }
+/* 16px text, so iOS doesn't zoom in when an input is focused (pinch zoom still works). */
 @utility input {
-  @apply glass w-full rounded-field px-4 py-[13px] text-base font-normal;
+  @apply surface w-full rounded-field px-4 py-[13px] text-base font-normal;
 }
 /* The iOS-style switch from the reference. */
 @utility switch {
@@ -160,7 +190,7 @@ body {
 }
 /* Native <details> accordion in a glass card. */
 @utility accordion {
-  @apply glass block rounded-box px-[18px] py-[15px];
+  @apply surface block rounded-box px-[18px] py-[15px];
   /* Block, not flex: browsers don't lay out a closed <details> as flex reliably. */
   & > :not(summary) {
     margin-top: 12px;
@@ -188,7 +218,126 @@ body {
   @apply rounded-full bg-white/15 px-[11px] py-[3px] text-xs;
 }
 @utility tag {
-  @apply glass rounded-full px-2.5 py-1 text-[11px] text-mute;
+  @apply surface rounded-full px-2.5 py-1 text-[11px] text-mute;
+}
+
+/* Bubbles: theirs are glass surfaces; mine carry the gradient with a highlight. */
+@utility bubble-them {
+  @apply surface;
+}
+@utility bubble-me {
+  background: var(--grad);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.35),
+    0 8px 22px rgb(182 108 255 / 0.28);
+}
+/* Bottom sheets: glass, rounded top, a grab handle. */
+@utility sheet {
+  @apply glass mx-auto flex w-full max-w-[430px] flex-col gap-4 rounded-t-[34px] border-b-0 px-[22px] pt-3 pb-[max(28px,env(safe-area-inset-bottom))];
+  background-color: rgb(16 14 24 / 0.78);
+}
+
+/* Solid fallbacks: when people ask for less transparency, and on weak devices. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .bar,
+  .sheet {
+    backdrop-filter: none;
+    background: #15131f;
+  }
+  .surface,
+  .box,
+  .btn,
+  .input,
+  .tag,
+  .accordion,
+  .bubble-them {
+    background: #1a1726;
+  }
+}
+html.lite .glass,
+html.lite .bar,
+html.lite .sheet {
+  backdrop-filter: none;
+  background: #15131f;
+}
+html.lite .app-frame::before {
+  animation: none;
+}
+
+/* ---- Motion (transform and opacity only; all off for reduced motion) ---- */
+@media (prefers-reduced-motion: no-preference) {
+  /* Page transitions: forward slides in from the right, back from the left. */
+  ::view-transition-old(.nav-forward) {
+    animation: 160ms ease-in both vt-fade reverse, 360ms cubic-bezier(0.32, 0.72, 0, 1) both vt-out-left;
+  }
+  ::view-transition-new(.nav-forward) {
+    animation: 220ms ease-out 80ms both vt-fade, 360ms cubic-bezier(0.32, 0.72, 0, 1) both vt-in-right;
+  }
+  ::view-transition-old(.nav-back) {
+    animation: 160ms ease-in both vt-fade reverse, 360ms cubic-bezier(0.32, 0.72, 0, 1) both vt-out-right;
+  }
+  ::view-transition-new(.nav-back) {
+    animation: 220ms ease-out 80ms both vt-fade, 360ms cubic-bezier(0.32, 0.72, 0, 1) both vt-in-left;
+  }
+  @keyframes vt-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes vt-in-right {
+    from {
+      transform: translateX(28%);
+    }
+  }
+  @keyframes vt-out-left {
+    to {
+      transform: translateX(-18%);
+    }
+  }
+  @keyframes vt-in-left {
+    from {
+      transform: translateX(-18%);
+    }
+  }
+  @keyframes vt-out-right {
+    to {
+      transform: translateX(28%);
+    }
+  }
+
+  /* A new message rises into place. */
+  .msg-in {
+    animation: msg-in 280ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+  }
+  @keyframes msg-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.97);
+    }
+  }
+  /* The match sheet's title pops. */
+  .match-pop {
+    animation: match-pop 520ms cubic-bezier(0.34, 1.6, 0.64, 1) 120ms both;
+  }
+  @keyframes match-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.7) rotate(-4deg);
+    }
+  }
+  /* Skeleton shimmer. */
+  .skeleton {
+    animation: skeleton 1.4s ease-in-out infinite;
+  }
+  @keyframes skeleton {
+    50% {
+      opacity: 0.45;
+    }
+  }
+}
+@utility skeleton-block {
+  @apply rounded-box bg-white/[0.07];
 }
 
 @media (prefers-reduced-motion: no-preference) {

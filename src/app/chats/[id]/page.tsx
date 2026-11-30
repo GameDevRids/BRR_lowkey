@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { notFound } from "next/navigation";
+import { Slide } from "@/components/slide";
 import { requireAccount } from "@/lib/account";
 import { loadMessages } from "@/lib/chat";
 import { loadMatches } from "@/lib/deck";
@@ -23,13 +24,15 @@ export default async function ChatPage({ params }: PageProps<"/chats/[id]">) {
   const code = createHash("sha256").update(me.userId).digest("hex").slice(0, 6);
 
   return (
-    <Chat
+    <Slide>
+      <Chat
       matchId={id}
       myId={me.userId}
       other={{ userId: match.userId, name: match.nickname, photo: match.photo }}
       opened={match.iMove === "open"}
       watermark={`${profile?.nickname ?? "you"} · ${code}`}
       initial={messages ?? []}
-    />
+      />
+    </Slide>
   );
 }

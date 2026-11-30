@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useCall } from "@/components/call-provider";
 import { SafetySheet } from "@/components/safety-sheet";
+import { Sheet } from "@/components/sheet";
 import type { ChatMessage } from "@/lib/chat";
 import { browserClient } from "@/lib/supabase/browser";
 import { openOnce, refreshMessages, sendText, sendVoice, voiceUrl, type Opened } from "./actions";
@@ -71,6 +72,8 @@ export function Chat(props: {
 }) {
   const { matchId, myId, other } = props;
   const [messages, setMessages] = useState(props.initial);
+  // Messages the chat opened with don't animate; ones that arrive later do.
+  const [initialIds] = useState(() => new Set(props.initial.map((m) => m.id)));
   const [mode, setMode] = useState<"24h" | "once">("24h");
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -139,7 +142,11 @@ export function Chat(props: {
     };
   }, [matchId, refresh]);
 
-  useEffect(() => endRef.current?.scrollIntoView({ block: "end" }), [messages.length]);
+  // Braces matter: newer Chrome returns a Promise from scrollIntoView, and an
+  // effect that returns a non-function crashes React when it cleans up.
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [messages.length]);
 
   // The voice player lives as long as this chat is on screen. Leaving (back,
   // another page, unmount) stops it, and a note still loading never plays.
@@ -297,8 +304,8 @@ export function Chat(props: {
     <>
     <p className="hidden p-8 text-center print:block">Chats can&apos;t be printed.</p>
     <div className="flex min-h-dvh flex-col print:hidden">
-      <div className="sticky top-0 z-10 flex items-center gap-2 bg-[rgb(20_11_36/0.82)] px-4 py-2.5 backdrop-blur-lg">
-        <Link href="/chats" aria-label="Back to chats" className="btn size-12 rounded-full p-0">
+      <div className="bar sticky top-0 z-30 flex items-center gap-2 px-3 pb-2.5">
+        <Link href="/chats" transitionTypes={["nav-back"]} aria-label="Back to chats" className="btn size-11 rounded-full p-0">
           {ic(BACK)}
         </Link>
         {other.photo ? (
@@ -373,15 +380,14 @@ export function Chat(props: {
         {messages.map((m) => {
           const mine = m.sender === myId;
           const bubble = `relative max-w-[80%] rounded-[22px] px-4 py-[11px] break-words ${
-            mine ? "self-end rounded-br-md text-plum" : "self-start rounded-bl-md bg-white/10"
-          }`;
-          const style = mine ? { background: "var(--grad)" } : undefined;
+            mine ? "bubble-me self-end rounded-br-md text-plum" : "bubble-them self-start rounded-bl-md"
+          }${initialIds.has(m.id) ? "" : " msg-in"}`;
           if (m.mode === "once" && !mine && m.kind === "voice") {
             const heard = heardOnce.has(m.id);
             // Opened earlier, then stopped (another note, block): it's already deleted.
             if (heard && voice.id !== m.id) return null;
             return (
-              <div key={m.id} className={`${bubble} flex items-center gap-3 border border-dashed border-cyan text-cyan`}>
+              <div key={m.id} className={`${bubble} flex items-center gap-3 border-dashed! border-cyan! text-cyan`}>
                 <PlayButton
                   status={voice.id === m.id ? voice.status : "idle"}
                   label={heard ? voiceLabel(m) : "Play view-once voice note"}
@@ -399,7 +405,7 @@ export function Chat(props: {
               <button
                 key={m.id}
                 type="button"
-                className={`${bubble} border border-dashed border-cyan text-left text-cyan`}
+                className={`${bubble} border-dashed! border-cyan! text-left text-cyan`}
                 onClick={async () => {
                   // A double tap would open it twice: the second finds it gone and shows an error.
                   if (opening.current.has(m.id)) return;
@@ -416,7 +422,7 @@ export function Chat(props: {
             );
           }
           return (
-            <div key={m.id} className={bubble} style={style}>
+            <div key={m.id} className={bubble}>
               {m.mode === "once" ? (
                 m.kind === "voice" ? "View-once voice note sent" : "View-once message sent"
               ) : m.kind === "voice" ? (
@@ -465,15 +471,16 @@ export function Chat(props: {
         </div>
       )}
 
+      {/* A floating glass capsule; stays above the keyboard (see viewport interactiveWidget). */}
       <form
-        className="sticky bottom-0 flex gap-2 bg-bg/80 px-3 pt-2.5 pb-3.5 backdrop-blur-lg"
+        className="glass sticky bottom-[max(12px,env(safe-area-inset-bottom))] z-20 mx-3 mt-1 flex items-center gap-1.5 rounded-full p-1.5"
         onSubmit={(e) => {
           e.preventDefault();
           send();
         }}
       >
         <input
-          className="input min-w-0 flex-1 rounded-full"
+          className="min-w-0 flex-1 rounded-full bg-transparent px-3.5 py-2.5 text-base placeholder:text-faint"
           aria-label="Message"
           maxLength={1000}
           value={text}
@@ -487,18 +494,17 @@ export function Chat(props: {
           disabled={sending}
           onClick={() => (recording !== null ? recorder.current?.stop() : void startRecording())}
           aria-label={recording !== null ? "Stop and send voice note" : "Record a voice note"}
-          className={`btn size-12 flex-none rounded-full p-0 ${recording !== null ? "bg-coral text-plum" : ""}`}
+          className={`btn size-11 flex-none rounded-full p-0 ${recording !== null ? "bg-coral text-plum" : ""}`}
         >
           {ic(recording !== null ? STOP : MIC)}
         </button>
-        <button type="submit" disabled={sending || !text.trim()} aria-label="Send" className="btn-main size-12 flex-none rounded-full p-0">
+        <button type="submit" disabled={sending || !text.trim()} aria-label="Send" className="btn-main size-11 flex-none rounded-full p-0">
           {ic(UP)}
         </button>
       </form>
 
       {opened && (
-        <div className="fixed inset-0 z-20 flex flex-col justify-end bg-[rgb(8_3_16/0.65)] backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="View-once message">
-          <div className="sheet-up relative mx-auto flex w-full max-w-[430px] flex-col gap-4 overflow-hidden rounded-t-[34px] bg-sheet p-7 select-none [-webkit-touch-callout:none]">
+        <Sheet onClose={() => setOpened(null)} label="View-once message" className="relative overflow-hidden select-none [-webkit-touch-callout:none]">
             <p className="text-[13px] text-mute">View once. It&apos;s already deleted, shows only while you hold, and closes in 15 seconds.</p>
             <button
               type="button"
@@ -531,12 +537,12 @@ export function Chat(props: {
             <button type="button" className="btn-alt relative z-20" onClick={() => setOpened(null)}>
               Done
             </button>
-          </div>
-        </div>
+        </Sheet>
       )}
 
       {veiled && (
-        <div className="fixed inset-0 z-30 grid place-content-center gap-3.5 bg-bg p-8 text-center">
+        // Above everything (header, dock, sheets), so nothing private shows behind it.
+        <div className="fixed inset-0 z-[60] grid place-content-center gap-3.5 bg-bg p-8 text-center">
           <h2 className="text-[28px]">Chat hidden</h2>
           <p className="text-mute">We cover chats when you leave the screen.</p>
           <button type="button" className="btn" onClick={() => setVeiled(false)}>

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { connection } from "next/server";
 import { CallProvider } from "@/components/call-provider";
+import { DeviceClass } from "@/components/device-class";
 import { Dock } from "@/components/dock";
 import { ServiceWorkerRegister } from "@/components/sw-register";
 import { testSignupUntil } from "@/lib/test-signup";
@@ -35,6 +36,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // The keyboard shrinks the page instead of covering it, so the chat box stays visible.
+  interactiveWidget: "resizes-content",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
@@ -52,6 +55,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           </div>
         </CallProvider>
         <ServiceWorkerRegister />
+        <DeviceClass />
       </body>
     </html>
   );

@@ -116,7 +116,7 @@ function ThisOrThat({ state, name, pending, onSubmit }: { state: GameState; name
       </p>
       <ul className="flex flex-col gap-2">
         {state.prompts.map((pair, i) => (
-          <li key={i} className="glass flex items-center justify-between gap-3 rounded-box px-4 py-3">
+          <li key={i} className="surface flex items-center justify-between gap-3 rounded-box px-4 py-3">
             <span>
               You: <b>{pair[mine[i]]}</b>
             </span>
@@ -199,7 +199,7 @@ function TwoTruths({
       <p className="text-xl font-semibold">{right ? "You spotted the lie!" : "Fooled you."}</p>
       <ul className="flex flex-col gap-2">
         {theirs.statements.map((s, i) => (
-          <li key={i} className={`glass rounded-box px-4 py-3 ${i === theirs.lie ? "border-coral" : ""}`}>
+          <li key={i} className={`surface rounded-box px-4 py-3 ${i === theirs.lie ? "border-coral!" : ""}`}>
             {s} {i === theirs.lie ? <b className="text-coral"> · the lie</b> : null}
           </li>
         ))}

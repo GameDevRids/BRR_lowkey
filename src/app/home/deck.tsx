@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { SafetySheet } from "@/components/safety-sheet";
+import { Sheet } from "@/components/sheet";
 import type { DeckCard } from "@/lib/deck";
 import { moreCards, swipeAction } from "./actions";
 import { mergeCards } from "./merge";
@@ -80,6 +81,10 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
     });
   };
 
+  // The top card's fly-off animation, so the buttons swipe it like a finger would.
+  const fly = useRef<((like: boolean) => void) | null>(null);
+  const choose = (like: boolean) => (fly.current ? fly.current(like) : decide(like));
+
   const pickCollege = (id: number | null) => {
     setCollege(id);
     setCards([]);
@@ -106,14 +111,14 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
         <>
           <div className="relative min-h-[400px] flex-1">
             <div className="absolute inset-x-3.5 top-3.5 -bottom-2 rounded-card bg-glass" aria-hidden="true" />
-            <SwipeCard key={top.id} card={top} onDecide={decide} onStale={() => refill(college, [], true)} />
+            <SwipeCard key={top.id} card={top} onDecide={decide} onStale={() => refill(college, [], true)} flyRef={fly} />
             {cards[1]?.photos[0] ? <img src={cards[1].photos[0]} alt="" className="hidden" /> : null}
           </div>
           <div className="flex items-center justify-center gap-[18px] pt-1">
-            <button type="button" aria-label={`Pass on ${top.nickname}`} onClick={() => decide(false)} className="btn size-[60px] rounded-full p-0">
+            <button type="button" aria-label={`Pass on ${top.nickname}`} onClick={() => choose(false)} className="btn size-[60px] rounded-full p-0">
               {ic(CROSS)}
             </button>
-            <button type="button" aria-label={`Like ${top.nickname}`} onClick={() => decide(true)} className="btn-main size-[74px] rounded-full p-0">
+            <button type="button" aria-label={`Like ${top.nickname}`} onClick={() => choose(true)} className="btn-main size-[74px] rounded-full p-0">
               {ic(HEART)}
             </button>
             <button type="button" aria-label={`Report ${top.nickname}`} onClick={() => setReporting(top)} className="btn size-[60px] rounded-full p-0">
@@ -122,7 +127,7 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
           </div>
         </>
       ) : loading ? (
-        <div className="box flex-1 place-content-center text-center text-mute">Finding people…</div>
+        <div className="skeleton skeleton-block min-h-[400px] flex-1 rounded-card" role="status" aria-label="Finding people" />
       ) : exhausted ? (
         <div className="box">
           <h2 className="text-[28px]">You&apos;ve seen everyone</h2>
@@ -145,9 +150,8 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
       )}
 
       {match && (
-        <div className="fixed inset-0 z-20 flex flex-col justify-end bg-[rgb(8_3_16/0.65)] backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="match-h">
-          <div className="sheet-up mx-auto flex w-full max-w-[430px] flex-col gap-4 rounded-t-[34px] p-7 text-center text-plum" style={{ background: "var(--grad)" }}>
-            <h2 id="match-h" className="text-[42px]">
+        <Sheet onClose={() => setMatch(null)} labelledBy="match-h" className="text-center text-plum" style={{ background: "var(--grad)" }}>
+            <h2 id="match-h" className="match-pop text-[42px]">
               It&apos;s a match with {match.name}
             </h2>
             <p>Either of you can say hi first.</p>
@@ -157,8 +161,7 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
             <button type="button" className="btn border-plum/30" onClick={() => setMatch(null)} autoFocus>
               Keep swiping
             </button>
-          </div>
-        </div>
+        </Sheet>
       )}
 
       {toast ? (
@@ -170,7 +173,17 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
   );
 }
 
-function SwipeCard({ card, onDecide, onStale }: { card: DeckCard; onDecide: (like: boolean) => void; onStale: () => void }) {
+function SwipeCard({
+  card,
+  onDecide,
+  onStale,
+  flyRef,
+}: {
+  card: DeckCard;
+  onDecide: (like: boolean) => void;
+  onStale: () => void;
+  flyRef: { current: ((like: boolean) => void) | null };
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const like = useRef<HTMLSpanElement>(null);
   const pass = useRef<HTMLSpanElement>(null);
@@ -190,9 +203,29 @@ function SwipeCard({ card, onDecide, onStale }: { card: DeckCard; onDecide: (lik
     if (pass.current) pass.current.style.opacity = String(Math.max(0, -x / SWIPE_AT));
   };
 
+  // Throw the card off the side it was swiped to, then decide (transform and opacity only).
+  const flying = useRef(false);
+  const fly = (like: boolean) => {
+    if (flying.current) return;
+    flying.current = true;
+    const el = ref.current;
+    if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return onDecide(like);
+    const x = (like ? 1 : -1) * window.innerWidth * 1.2;
+    el.style.transition = "transform .28s cubic-bezier(.4,0,.7,.2), opacity .28s ease-in";
+    el.style.transform = `translateX(${x}px) rotate(${x / 18}deg)`;
+    el.style.opacity = "0";
+    setTimeout(() => onDecide(like), 230);
+  };
+  useEffect(() => {
+    flyRef.current = fly;
+    return () => {
+      flyRef.current = null;
+    };
+  });
+
   const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowLeft") onDecide(false);
-    if (e.key === "ArrowRight") onDecide(true);
+    if (e.key === "ArrowLeft") fly(false);
+    if (e.key === "ArrowRight") fly(true);
   };
 
   return (
@@ -201,7 +234,7 @@ function SwipeCard({ card, onDecide, onStale }: { card: DeckCard; onDecide: (lik
       tabIndex={0}
       onKeyDown={onKey}
       aria-label={`${card.nickname}, ${card.age}. Left arrow passes, right arrow likes.`}
-      className="absolute inset-0 cursor-grab touch-none overflow-hidden rounded-card bg-card select-none focus-visible:outline-2"
+      className="absolute inset-0 cursor-grab touch-none overflow-hidden rounded-card bg-card shadow-[0_24px_60px_rgb(0_0_0/0.55),inset_0_1px_0_0_rgb(255_255_255/0.22)] ring-1 ring-white/12 select-none focus-visible:outline-2"
       onPointerDown={(e) => {
         start.current = e.clientX;
         moveTo(0, false);
@@ -214,7 +247,7 @@ function SwipeCard({ card, onDecide, onStale }: { card: DeckCard; onDecide: (lik
         if (start.current === null) return;
         const moved = e.clientX - start.current;
         start.current = null;
-        if (Math.abs(moved) > SWIPE_AT) return onDecide(moved > 0);
+        if (Math.abs(moved) > SWIPE_AT) return fly(moved > 0);
         moveTo(0, true);
         // A tap (not a drag) flips through photos: right half next, left half back.
         if (Math.abs(moved) < 8 && card.photos.length > 1) {
@@ -247,7 +280,7 @@ function SwipeCard({ card, onDecide, onStale }: { card: DeckCard; onDecide: (lik
       <span ref={pass} className="disp absolute top-7 right-5 z-10 rotate-10 rounded-full bg-white px-[22px] py-2 text-2xl text-plum" style={{ opacity: 0 }}>
         Pass
       </span>
-      <div className="absolute inset-x-2.5 bottom-2.5 flex flex-col gap-2 rounded-box border border-line bg-[rgb(20_11_36/0.78)] p-[18px]">
+      <div className="absolute inset-x-2.5 bottom-2.5 flex flex-col gap-2 rounded-box border border-white/15 bg-[rgb(10_9_16/0.74)] p-[18px] shadow-[inset_0_1px_0_0_rgb(255_255_255/0.2)]">
         <h2 className="text-[32px]">
           {card.nickname}, {card.age}
         </h2>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Sheet } from "@/components/sheet";
 import { istDateTime } from "@/lib/time";
 import Link from "next/link";
 import { useState, useTransition } from "react";
@@ -164,8 +165,7 @@ export function SafetyPanel(props: { paused: boolean; hideOwnCollege: boolean; g
       ) : null}
 
       {confirmDelete && (
-        <div className="fixed inset-0 z-30 flex flex-col justify-end bg-[rgb(8_3_16/0.65)] backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="del-h">
-          <div className="sheet-up mx-auto flex w-full max-w-[430px] flex-col gap-4 rounded-t-[34px] border-t border-line bg-sheet px-[22px] py-7">
+        <Sheet onClose={() => setConfirmDelete(false)} labelledBy="del-h">
             <h2 id="del-h" className="text-[28px]">
               Delete everything?
             </h2>
@@ -190,8 +190,7 @@ export function SafetyPanel(props: { paused: boolean; hideOwnCollege: boolean; g
             <button type="button" className="btn" onClick={() => setConfirmDelete(false)} autoFocus>
               Keep my account
             </button>
-          </div>
-        </div>
+        </Sheet>
       )}
     </>
   );
