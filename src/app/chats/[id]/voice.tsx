@@ -25,7 +25,7 @@ export function VoiceBars({ seed, progress }: { seed: string; progress: number }
       {bars.map((b, i) => (
         <i
           key={i}
-          className="w-[3px] rounded-full bg-current transition-opacity duration-150"
+          className="w-[3px] rounded-full bg-current transition-opacity duration-150 motion-reduce:transition-none"
           style={{ height: `${b * 100}%`, opacity: i / bars.length < progress ? 1 : 0.35 }}
         />
       ))}
@@ -69,4 +69,51 @@ export function LiveWave({ stream }: { stream: MediaStream }) {
     };
   }, [stream]);
   return <canvas ref={canvas} width={160} height={28} className="h-7 w-40" aria-hidden="true" />;
+}
+
+/**
+ * Round play/pause button for a voice note (44 px touch target). The icons
+ * morph by cross-fading with a turn (transform and opacity only); a spinner
+ * shows while the note loads. `light` is for use on our own gradient bubbles.
+ */
+export function PlayButton({
+  status,
+  label,
+  onClick,
+  light = false,
+}: {
+  status: "idle" | "loading" | "playing" | "paused";
+  label: string;
+  onClick: () => void;
+  light?: boolean;
+}) {
+  const playing = status === "playing";
+  const loading = status === "loading";
+  const icon = "absolute size-5 fill-current transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none";
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      aria-busy={loading || undefined}
+      className={`relative grid size-11 flex-none place-items-center rounded-full transition-transform active:scale-95 motion-reduce:transition-none ${
+        light ? "bg-white text-plum" : "text-plum shadow-[0_4px_14px_rgb(182_108_255/0.35)]"
+      }`}
+      style={light ? undefined : { background: "var(--grad)" }}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true" className={`${icon} ${playing || loading ? "scale-50 -rotate-90 opacity-0" : "scale-100 opacity-100"}`}>
+        <path d="M8.5 6.2v11.6c0 .8.86 1.3 1.55.9l9.6-5.8a1.05 1.05 0 0 0 0-1.8l-9.6-5.8c-.69-.4-1.55.1-1.55.9z" />
+      </svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true" className={`${icon} ${playing ? "scale-100 opacity-100" : "scale-50 rotate-90 opacity-0"}`}>
+        <rect x="6.5" y="5.5" width="4" height="13" rx="1.6" />
+        <rect x="13.5" y="5.5" width="4" height="13" rx="1.6" />
+      </svg>
+      {loading && (
+        <span
+          aria-hidden="true"
+          className="absolute size-6 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none motion-reduce:border-dotted"
+        />
+      )}
+    </button>
+  );
 }

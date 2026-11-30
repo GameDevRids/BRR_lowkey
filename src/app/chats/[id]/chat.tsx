@@ -9,7 +9,8 @@ import { SafetySheet } from "@/components/safety-sheet";
 import type { ChatMessage } from "@/lib/chat";
 import { browserClient } from "@/lib/supabase/browser";
 import { openOnce, refreshMessages, sendText, sendVoice, voiceUrl, type Opened } from "./actions";
-import { LiveWave, VoiceBars } from "./voice";
+import { IDLE, VoicePlayer, type PlayerState, type Source } from "./player";
+import { LiveWave, PlayButton, VoiceBars } from "./voice";
 
 const MAX_RECORD_MS = 60_000;
 
@@ -27,6 +28,21 @@ const GAME = "M7 8h10a5 5 0 0 1 0 10l-3-3h-4l-3 3A5 5 0 0 1 7 8zM8 11v3M6.5 12.5
 const PHONE ="M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z";
 
 const hoursLeft = (iso: string) => Math.max(1, Math.ceil((Date.parse(iso) - Date.now()) / 3_600_000));
+/**
+ * Downloads a signed voice-note link into memory, so pausing for longer than
+ * the link lasts (60 s) still resumes. A view-once note can't be fetched twice.
+ */
+async function inMemory(url: string): Promise<Source> {
+  try {
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error(String(res.status));
+    const src = URL.createObjectURL(await res.blob());
+    return { src, release: () => URL.revokeObjectURL(src) };
+  } catch {
+    return { src: url }; // fall back to streaming the link
+  }
+}
+
 const secs = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.round((ms % 60000) / 1000)).padStart(2, "0")}`;
 
 type Row = {
@@ -63,13 +79,16 @@ export function Chat(props: {
   const [recording, setRecording] = useState<number | null>(null);
   const [liveStream, setLiveStream] = useState<MediaStream | null>(null);
   const [voiceSending, setVoiceSending] = useState(false);
-  // The 24-hour voice note playing now, and how far through it is (0-1).
-  const [playing, setPlaying] = useState<{ id: string; progress: number } | null>(null);
+  // One player for the whole chat: one note at a time, pause and resume in place.
+  const [voice, setVoice] = useState<PlayerState>(IDLE);
+  const player = useRef<VoicePlayer | null>(null);
+  // View-once voice notes already opened (deleted on the server): playable until they end or you leave.
+  const [heardOnce, setHeardOnce] = useState<Set<string>>(() => new Set());
+  // View-once text shows only while pressed and held.
+  const [holding, setHolding] = useState(false);
+  if (holding && !opened) setHolding(false); // closed mid-hold: the next one starts hidden
   const [sending, startSending] = useTransition();
   const recorder = useRef<MediaRecorder | null>(null);
-  const audio = useRef<HTMLAudioElement | null>(null);
-  // Audio the browser refused to start (autoplay rules after a network wait): one tap plays it.
-  const [blocked, setBlocked] = useState<HTMLAudioElement | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const opening = useRef(new Set<string>());
 
@@ -122,18 +141,46 @@ export function Chat(props: {
 
   useEffect(() => endRef.current?.scrollIntoView({ block: "end" }), [messages.length]);
 
-  // Screenshot deterrent: cover the chat whenever the app loses focus or is hidden.
+  // The voice player lives as long as this chat is on screen. Leaving (back,
+  // another page, unmount) stops it, and a note still loading never plays.
+  useEffect(() => {
+    const p = new VoicePlayer(
+      (src) => new Audio(src),
+      setVoice,
+      // A view-once note is gone once it has played through.
+      (id) => setMessages((prev) => prev.filter((m) => !(m.id === id && m.mode === "once"))),
+    );
+    player.current = p;
+    return () => p.dispose();
+  }, []);
+
+  // Screenshot deterrents. Browsers can't block screenshots; this only covers
+  // the chat at the moments people usually take one: the app losing focus,
+  // switching tabs or apps (the app switcher preview), PrintScreen, the macOS
+  // screenshot keys, and printing.
   useEffect(() => {
     const hide = () => {
       setVeiled(true);
       setOpened(null);
-      audio.current?.pause();
+      setHolding(false);
+      player.current?.pause();
     };
     const onVis = () => document.hidden && hide();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "PrintScreen" || (e.metaKey && e.shiftKey && ["3", "4", "5", "s", "S"].includes(e.key))) hide();
+    };
     window.addEventListener("blur", hide);
+    window.addEventListener("pagehide", hide);
+    window.addEventListener("beforeprint", hide);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKey); // Windows sends PrintScreen on key-up only
     document.addEventListener("visibilitychange", onVis);
     return () => {
       window.removeEventListener("blur", hide);
+      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("beforeprint", hide);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
       document.removeEventListener("visibilitychange", onVis);
     };
   }, []);
@@ -158,23 +205,37 @@ export function Chat(props: {
     });
   };
 
-  const play = (url: string, id?: string) => {
-    audio.current?.pause();
-    const a = new Audio(url);
-    audio.current = a;
-    setBlocked(null);
-    setPlaying(id ? { id, progress: 0 } : null);
-    if (id) {
-      a.ontimeupdate = () => a.duration > 0 && setPlaying({ id, progress: a.currentTime / a.duration });
-      a.onended = a.onpause = () => setPlaying((p) => (p?.id === id ? null : p));
+  /** Play or pause a voice note. A view-once note is opened (deleted on the server) on the first tap. */
+  const toggleVoice = async (m: ChatMessage) => {
+    const p = player.current;
+    if (!p) return;
+    const once = m.mode === "once";
+    if (once && !heardOnce.has(m.id)) setHeardOnce((s) => new Set(s).add(m.id));
+    const r = await p.toggle(m.id, async () => {
+      if (!once) {
+        const url = await voiceUrl(m.id);
+        return url ? inMemory(url) : null;
+      }
+      const o = await openOnce(m.id);
+      return o?.kind === "voice" ? inMemory(o.url) : null;
+    });
+    if (r === "gone") {
+      setError("That voice note is no longer available.");
+      if (once) setMessages((prev) => prev.filter((x) => x.id !== m.id));
     }
-    a.play().catch(() => setBlocked(a));
   };
+  const voiceLabel = (m: ChatMessage) =>
+    voice.id !== m.id || voice.status === "idle"
+      ? `Play voice note${m.durationMs ? `, ${secs(m.durationMs)}` : ""}`
+      : voice.status === "loading"
+        ? "Loading voice note"
+        : voice.status === "playing"
+          ? "Pause voice note"
+          : "Resume voice note";
 
-  // Leaving the chat throws away a recording in progress, turns the mic off and stops playback.
+  // Leaving the chat throws away a recording in progress and turns the mic off.
   useEffect(
     () => () => {
-      audio.current?.pause();
       const rec = recorder.current;
       if (rec?.state === "recording") {
         rec.onstop = null;
@@ -233,7 +294,9 @@ export function Chat(props: {
   }, [recording]);
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <>
+    <p className="hidden p-8 text-center print:block">Chats can&apos;t be printed.</p>
+    <div className="flex min-h-dvh flex-col print:hidden">
       <div className="sticky top-0 z-10 flex items-center gap-2 bg-[rgb(20_11_36/0.82)] px-4 py-2.5 backdrop-blur-lg">
         <Link href="/chats" aria-label="Back to chats" className="btn size-12 rounded-full p-0">
           {ic(BACK)}
@@ -263,7 +326,16 @@ export function Chat(props: {
           {ic(FLAG)}
         </button>
       </div>
-      {safety && <SafetySheet targetId={other.userId} name={other.name} matchId={matchId} onClose={() => setSafety(false)} />}
+      {safety && (
+        <SafetySheet
+          targetId={other.userId}
+          name={other.name}
+          matchId={matchId}
+          onClose={() => setSafety(false)}
+          // Block or unmatch: stop any voice note at once.
+          onDone={() => player.current?.stop()}
+        />
+      )}
 
       <div className="flex flex-col gap-2 px-4 pt-2">
         <div className="flex flex-wrap gap-2" role="group" aria-label="New messages disappear">
@@ -297,9 +369,6 @@ export function Chat(props: {
         onCopy={(e) => e.preventDefault()}
         onDragStart={(e) => e.preventDefault()}
       >
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -rotate-[18deg] scale-150 overflow-hidden text-[13px] leading-[3] font-semibold [word-spacing:20px] opacity-[0.07]">
-          {`${props.watermark} private `.repeat(80)}
-        </div>
         {messages.length === 0 && <p className="m-auto text-center text-mute">Either of you can say hi first. Messages disappear after 24 hours.</p>}
         {messages.map((m) => {
           const mine = m.sender === myId;
@@ -307,6 +376,24 @@ export function Chat(props: {
             mine ? "self-end rounded-br-md text-plum" : "self-start rounded-bl-md bg-white/10"
           }`;
           const style = mine ? { background: "var(--grad)" } : undefined;
+          if (m.mode === "once" && !mine && m.kind === "voice") {
+            const heard = heardOnce.has(m.id);
+            // Opened earlier, then stopped (another note, block): it's already deleted.
+            if (heard && voice.id !== m.id) return null;
+            return (
+              <div key={m.id} className={`${bubble} flex items-center gap-3 border border-dashed border-cyan text-cyan`}>
+                <PlayButton
+                  status={voice.id === m.id ? voice.status : "idle"}
+                  label={heard ? voiceLabel(m) : "Play view-once voice note"}
+                  onClick={() => void toggleVoice(m)}
+                />
+                <span>
+                  {heard ? <VoiceBars seed={m.id} progress={voice.progress} /> : "Voice note, plays once"}
+                  <small className="block text-[11px] opacity-70">{heard ? "Deleted after this listen" : "Disappears after one listen"}</small>
+                </span>
+              </div>
+            );
+          }
           if (m.mode === "once" && !mine) {
             return (
               <button
@@ -320,11 +407,10 @@ export function Chat(props: {
                   const r = await openOnce(m.id);
                   setMessages((prev) => prev.filter((x) => x.id !== m.id));
                   if (r?.kind === "text") setOpened(r);
-                  else if (r?.kind === "voice") play(r.url);
                   else setError("That message is no longer available.");
                 }}
               >
-                {m.kind === "voice" ? "Play voice note once" : "Tap to view once"}
+                View-once message: tap to open, then press and hold to read
                 <small className="block text-[11px] opacity-70">Disappears after one view</small>
               </button>
             );
@@ -334,22 +420,11 @@ export function Chat(props: {
               {m.mode === "once" ? (
                 m.kind === "voice" ? "View-once voice note sent" : "View-once message sent"
               ) : m.kind === "voice" ? (
-                <button
-                  type="button"
-                  className="font-semibold underline-offset-2 hover:underline"
-                  onClick={async () => {
-                    const url = await voiceUrl(m.id);
-                    if (url) play(url, m.id);
-                    else setError("That voice note is no longer available.");
-                  }}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <span aria-hidden="true">{playing?.id === m.id ? "❚❚" : "▶"}</span>
-                    <VoiceBars seed={m.id} progress={playing?.id === m.id ? playing.progress : 0} />
-                    <span className="tabular-nums">{m.durationMs ? secs(m.durationMs) : ""}</span>
-                    <span className="sr-only">Play voice note</span>
-                  </span>
-                </button>
+                <span className="flex items-center gap-2.5">
+                  <PlayButton light={mine} status={voice.id === m.id ? voice.status : "idle"} label={voiceLabel(m)} onClick={() => void toggleVoice(m)} />
+                  <VoiceBars seed={m.id} progress={voice.id === m.id ? voice.progress : 0} />
+                  <span className="font-semibold tabular-nums">{m.durationMs ? secs(m.durationMs) : ""}</span>
+                </span>
               ) : (
                 <span className="whitespace-pre-line">{m.body}</span>
               )}
@@ -366,22 +441,14 @@ export function Chat(props: {
           </div>
         )}
         <div ref={endRef} />
-      </div>
-
-      {blocked && (
-        <div className="px-4">
-          <button
-            type="button"
-            className="btn-alt w-full"
-            onClick={() => {
-              void blocked.play().catch(() => setError("Couldn't play that voice note."));
-              setBlocked(null);
-            }}
-          >
-            ▶ Tap to play voice note
-          </button>
+        {/* Over the bubbles, not behind them, so a screenshot of any message shows who took it. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-10 -rotate-[18deg] scale-150 overflow-hidden text-[12px] leading-[2.4] font-semibold text-white opacity-[0.11] mix-blend-difference [word-spacing:18px]"
+        >
+          {`${props.watermark} · private `.repeat(140)}
         </div>
-      )}
+      </div>
 
       {error ? (
         <p role="alert" className="px-4 font-semibold text-danger">
@@ -431,13 +498,37 @@ export function Chat(props: {
 
       {opened && (
         <div className="fixed inset-0 z-20 flex flex-col justify-end bg-[rgb(8_3_16/0.65)] backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="View-once message">
-          <div className="sheet-up relative mx-auto flex w-full max-w-[430px] flex-col gap-4 overflow-hidden rounded-t-[34px] bg-sheet p-7 select-none">
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 -rotate-[18deg] scale-150 text-[13px] leading-[3] font-semibold opacity-[0.07]">
-              {`${props.watermark} private `.repeat(30)}
+          <div className="sheet-up relative mx-auto flex w-full max-w-[430px] flex-col gap-4 overflow-hidden rounded-t-[34px] bg-sheet p-7 select-none [-webkit-touch-callout:none]">
+            <p className="text-[13px] text-mute">View once. It&apos;s already deleted, shows only while you hold, and closes in 15 seconds.</p>
+            <button
+              type="button"
+              autoFocus
+              aria-pressed={holding}
+              className="min-h-32 touch-none rounded-box border border-line bg-white/5 p-5 text-left"
+              onPointerDown={() => setHolding(true)}
+              onPointerUp={() => setHolding(false)}
+              onPointerLeave={() => setHolding(false)}
+              onPointerCancel={() => setHolding(false)}
+              onContextMenu={(e) => e.preventDefault()}
+              onKeyDown={(e) => (e.key === " " || e.key === "Enter") && (e.preventDefault(), setHolding(true))}
+              onKeyUp={(e) => (e.key === " " || e.key === "Enter") && setHolding(false)}
+              onBlur={() => setHolding(false)}
+            >
+              {holding ? (
+                <span className="text-xl whitespace-pre-line" aria-live="assertive">
+                  {opened.body}
+                </span>
+              ) : (
+                <span className="text-mute">Press and hold to read (or hold Space)</span>
+              )}
+            </button>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-10 -rotate-[18deg] scale-150 overflow-hidden text-[12px] leading-[2.4] font-semibold text-white opacity-[0.11] mix-blend-difference [word-spacing:18px]"
+            >
+              {`${props.watermark} · private `.repeat(60)}
             </div>
-            <p className="text-[13px] text-mute">View once. This message is already deleted and closes in 15 seconds.</p>
-            <p className="text-xl whitespace-pre-line">{opened.body}</p>
-            <button type="button" className="btn-alt" onClick={() => setOpened(null)} autoFocus>
+            <button type="button" className="btn-alt relative z-20" onClick={() => setOpened(null)}>
               Done
             </button>
           </div>
@@ -454,5 +545,6 @@ export function Chat(props: {
         </div>
       )}
     </div>
+    </>
   );
 }
