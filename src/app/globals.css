@@ -68,9 +68,10 @@ body {
   }
 }
 
-/* Phone-width frame. Behind it, three soft colour orbs (violet, indigo,
-   magenta) drift slowly, so the glass above picks up shifting colour. They
-   move with transform only (GPU-composited) and stand still for reduced motion. */
+/* Phone-width frame over an ambient backdrop: wide, very soft pools of
+   indigo, violet and a hint of teal light that drift and slowly breathe, with
+   a gentle vignette for depth. Transform and opacity only (GPU-composited);
+   still for reduced motion and on weak devices. */
 @utility app-frame {
   width: 100%;
   max-width: 430px;
@@ -83,48 +84,46 @@ body {
   &::before {
     content: "";
     position: fixed;
-    inset: -20%;
+    inset: -25%;
     max-width: 430px;
     margin-inline: auto;
     z-index: -1;
     pointer-events: none;
     background:
-      radial-gradient(32% 26% at 78% 12%, rgb(124 92 255 / 0.42), transparent 70%),
-      radial-gradient(30% 24% at 18% 46%, rgb(79 70 229 / 0.3), transparent 70%),
-      radial-gradient(34% 26% at 70% 86%, rgb(217 70 239 / 0.22), transparent 70%);
+      radial-gradient(45% 35% at 75% 10%, rgb(109 92 255 / 0.32), transparent 72%),
+      radial-gradient(40% 32% at 15% 45%, rgb(67 56 202 / 0.26), transparent 72%),
+      radial-gradient(45% 35% at 80% 80%, rgb(168 85 247 / 0.17), transparent 72%),
+      radial-gradient(35% 25% at 25% 92%, rgb(45 212 191 / 0.08), transparent 72%);
   }
-  /* The aurora: soft ribbons of teal and indigo light sweeping across. */
+  /* The vignette: edges fall off into the dark. */
   &::after {
     content: "";
     position: fixed;
-    inset: -30% -40%;
+    inset: 0;
     max-width: 430px;
     margin-inline: auto;
     z-index: -1;
     pointer-events: none;
-    opacity: 0.6;
-    background:
-      radial-gradient(60% 12% at 40% 30%, rgb(94 231 224 / 0.16), transparent 70%),
-      radial-gradient(55% 10% at 60% 38%, rgb(99 102 241 / 0.24), transparent 70%),
-      radial-gradient(50% 9% at 45% 62%, rgb(167 139 250 / 0.16), transparent 70%);
-    transform: rotate(-14deg);
+    background: radial-gradient(130% 90% at 50% 35%, transparent 50%, rgb(4 4 8 / 0.6));
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   .app-frame::before {
-    animation: orbs-drift 38s ease-in-out infinite alternate;
+    animation:
+      ambient-drift 64s ease-in-out infinite alternate,
+      ambient-breathe 14s ease-in-out infinite alternate;
   }
-  .app-frame::after {
-    animation: aurora 26s ease-in-out infinite alternate;
-  }
-  @keyframes orbs-drift {
+  @keyframes ambient-drift {
+    50% {
+      transform: translate3d(5%, -4%, 0) rotate(-6deg) scale(1.06);
+    }
     to {
-      transform: translate3d(-4%, 5%, 0) rotate(8deg);
+      transform: translate3d(-4%, 5%, 0) rotate(5deg);
     }
   }
-  @keyframes aurora {
+  @keyframes ambient-breathe {
     to {
-      transform: translate3d(8%, -6%, 0) rotate(-4deg) scale(1.1);
+      opacity: 0.7;
     }
   }
 }
@@ -397,9 +396,6 @@ body {
   .bubble-me,
   .tail.bubble-me::after {
     background: #4c2fb0;
-  }
-  .app-frame::after {
-    display: none;
   }
 }
 html.lite .glass,
