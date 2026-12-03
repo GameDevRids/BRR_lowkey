@@ -1,0 +1,46 @@
+name: Deploy
+
+# Deploys main to Vercel production once CI has passed on it (and on demand).
+# Needs three repository secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID.
+# The Vercel project is on a Hobby account, which only deploys commits authored
+# by its owner: merge PRs as rahil.bisen (GitHub makes the merger the author).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One production deploy at a time, in order.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Only after a successful CI run for a push to main (not for PRs).
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The exact commit CI checked, not whatever main is now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Production env vars come from Vercel itself; nothing secret lives in the repo.
+      - run: npx vercel@68.0.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - run: npx vercel@68.0.0 build --prod --token="$VERCEL_TOKEN"
+      - run: npx vercel@68.0.0 deploy --prebuilt --prod --token="$VERCEL_TOKEN"
