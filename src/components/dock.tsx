@@ -5,8 +5,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { nearestTab, settled, snapTab, springStep, stretchFor, swipeAxis, type Spring } from "@/lib/tab-motion";
 
-const icon = (d: string) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true" className="size-[22px] fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]">
+// The active layer draws the same icon filled, so the icon morphs outline-to-filled as the pill arrives.
+const icon = (d: string, fill = "fill-none") => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className={`size-[22px] ${fill} stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]`}>
     <path d={d} />
   </svg>
 );
@@ -277,7 +278,8 @@ export function Dock() {
               className="pointer-events-none absolute inset-0 flex flex-col items-center gap-0.5 py-[7px] text-white"
               style={{ opacity: i === at ? 1 : 0 }}
             >
-              {icon(t.d)}
+              {/* Games' controller has details inside, so it's only tinted, not solid. */}
+              {icon(t.d, t.href === "/games" ? "fill-current/30" : "fill-current")}
               {t.label}
             </span>
           </Link>

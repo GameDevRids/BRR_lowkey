@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- photos use short-lived signed URLs */
 
-import type { RealtimePostgresInsertPayload } from "@supabase/supabase-js";
+import type { RealtimeChannel, RealtimePostgresInsertPayload } from "@supabase/supabase-js";
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useCall } from "@/components/call-provider";
@@ -79,6 +79,12 @@ export function Chat(props: {
   const [initialIds] = useState(() => new Set(props.initial.map((m) => m.id)));
   const [mode, setMode] = useState<"24h" | "once">("24h");
   const [text, setText] = useState("");
+  // Typing: the other person's pings show three dots for a few seconds.
+  const [typing, setTyping] = useState(false);
+  const channelRef = useRef<RealtimeChannel | null>(null);
+  const lastPing = useRef(0);
+  // Bumped on each send, so the arrow flies off again.
+  const [flights, setFlights] = useState(0);
   const [error, setError] = useState("");
   const [veiled, setVeiled] = useState(false);
   const [opened, setOpened] = useState<Extract<Opened, { kind: "text" }> | null>(null);
@@ -129,6 +135,7 @@ export function Chat(props: {
       .channel(`match:${matchId}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `match_id=eq.${matchId}` }, (payload: RealtimePostgresInsertPayload<Row>) => {
         const r = payload.new;
+        if (r.sender !== myId) setTyping(false);
         setMessages((prev) =>
           prev.some((m) => m.id === r.id)
             ? prev
@@ -138,12 +145,33 @@ export function Chat(props: {
               ],
         );
       })
+      // shortcut: typing pings use a public broadcast channel named by the (unguessable) match id, so
+      // anyone who learned that id could see or fake "typing"; move to a private channel with RLS on
+      // realtime.messages if that ever matters. Pings carry no message content.
+      .on("broadcast", { event: "typing" }, ({ payload }: { payload?: { from?: string } }) => {
+        if (payload?.from === other.userId) setTyping(true);
+      })
       .subscribe();
+    channelRef.current = channel;
     return () => {
       clearInterval(tick);
+      channelRef.current = null;
       void supabase.removeChannel(channel);
     };
-  }, [matchId, refresh]);
+  }, [matchId, refresh, myId, other.userId]);
+
+  // The dots go away a few seconds after the last ping.
+  useEffect(() => {
+    if (!typing) return;
+    const t = setTimeout(() => setTyping(false), 4000);
+    return () => clearTimeout(t);
+  }, [typing]);
+  /** Tell the other person we're typing, at most every 2.5 seconds. */
+  const pingTyping = () => {
+    if (Date.now() - lastPing.current < 2500) return;
+    lastPing.current = Date.now();
+    void channelRef.current?.send({ type: "broadcast", event: "typing", payload: { from: myId } });
+  };
 
   // Braces matter: newer Chrome returns a Promise from scrollIntoView, and an
   // effect that returns a non-function crashes React when it cleans up.
@@ -205,6 +233,7 @@ export function Chat(props: {
   const send = () => {
     const body = text.trim();
     if (!body) return;
+    setFlights((n) => n + 1);
     startSending(async () => {
       const r = await sendText(matchId, body, mode);
       if (r.ok) {
@@ -485,6 +514,15 @@ export function Chat(props: {
             Sending voice note…
           </div>
         )}
+        {typing && (
+          <div className="bubble-them tail msg-in mt-3 self-start rounded-[22px] rounded-bl-[4px] px-4 py-[15px] text-mute" role="status" aria-label={`${other.name} is typing`}>
+            <span className="typing flex gap-1" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+          </div>
+        )}
         <div ref={endRef} />
 
         {/* Over the bubbles, not behind them, so a screenshot of any message shows who took it. */}
@@ -524,18 +562,26 @@ export function Chat(props: {
           aria-label="Message"
           maxLength={1000}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (e.target.value.trim()) pingTyping();
+          }}
           disabled={recording !== null}
           placeholder={recording !== null ? `Recording ${secs(now - recording)}` : "Say something"}
           autoComplete="off"
         />
         {/* One slot: the mic while the box is empty, send once there's text, stop while recording. */}
         {text.trim() && recording === null ? (
-          <button key="send" type="submit" disabled={sending} aria-busy={sending} aria-label="Send" className="btn-main size-11 flex-none rounded-full p-0">
-            <span className="icon-pop">{ic(UP)}</span>
+          <button key="send" type="submit" disabled={sending} aria-label="Send" className="btn-main size-11 flex-none rounded-full p-0">
+            <span key={flights} className={flights ? "send-fly" : "icon-pop"}>
+              {ic(UP)}
+            </span>
           </button>
         ) : (
-          <button
+          <span className="relative flex-none">
+            {/* While recording, a ring pulses out from the stop button. */}
+            {recording !== null && <span aria-hidden="true" className="record-ring pointer-events-none absolute inset-0 rounded-full border-2 border-[#f43f5e]" />}
+            <button
             key={recording !== null ? "stop" : "mic"}
             type="button"
             disabled={sending}
@@ -544,7 +590,8 @@ export function Chat(props: {
             className={`${recording !== null ? "btn-danger" : "btn"} size-11 flex-none rounded-full p-0`}
           >
             <span className="icon-pop">{ic(recording !== null ? STOP : MIC)}</span>
-          </button>
+            </button>
+          </span>
         )}
       </form>
 

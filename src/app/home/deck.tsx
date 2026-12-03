@@ -4,6 +4,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { Logo } from "@/components/logo";
 import { SafetySheet } from "@/components/safety-sheet";
 import { Sheet } from "@/components/sheet";
 import type { DeckCard } from "@/lib/deck";
@@ -11,7 +12,8 @@ import { moreCards, swipeAction } from "./actions";
 import { mergeCards } from "./merge";
 
 type College = { id: number; short_name: string };
-type Match = { name: string; photo?: string };
+type Person = { name: string; photo: string | null };
+type Match = { them: Person; me: Person };
 
 const ic = (d: string, cls = "size-7") => (
   <svg viewBox="0 0 24 24" aria-hidden="true" className={`${cls} fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]`}>
@@ -81,7 +83,7 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
     if (stale || rest.length < 3) refill(college, stale ? [] : rest, stale);
     startSwipe(async () => {
       const r = await swipeAction(top.id, like);
-      if (r.result === "match") setMatch({ name: top.nickname, photo: top.photos[0] });
+      if (r.result === "match") setMatch({ them: { name: top.nickname, photo: top.photos[0] ?? null }, me: r.me });
       else if (r.result === "liked") setToast("Like sent. You match if they like you back.");
       else if (r.result === "error") setToast(r.message);
     });
@@ -89,7 +91,13 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
 
   // The top card's fly-off animation, so the buttons swipe it like a finger would.
   const fly = useRef<((like: boolean) => void) | null>(null);
-  const choose = (like: boolean) => (fly.current ? fly.current(like) : decide(like));
+  const behind = useRef<HTMLDivElement>(null);
+  // Bumped on each like, so the heart on the button pops again.
+  const [pops, setPops] = useState(0);
+  const choose = (like: boolean) => {
+    if (like) setPops((n) => n + 1);
+    return fly.current ? fly.current(like) : decide(like);
+  };
 
   const pickCollege = (id: number | null) => {
     setCollege(id);
@@ -116,16 +124,34 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
       {top ? (
         <>
           <div className="relative min-h-[400px] flex-1">
-            <div className="absolute inset-x-3.5 top-3.5 -bottom-2 rounded-card bg-glass" aria-hidden="true" />
-            <SwipeCard key={top.id} card={top} onDecide={decide} onStale={() => refill(college, [], true)} flyRef={fly} />
-            {cards[1]?.photos[0] ? <img src={cards[1].photos[0]} alt="" className="hidden" /> : null}
+            {cards[1] ? (
+              // Keyed, so each new card behind starts from the resting position.
+              <div
+                key={cards[1].id}
+                ref={behind}
+                aria-hidden="true"
+                className="absolute inset-0 overflow-hidden rounded-card bg-card ring-1 ring-white/10"
+                style={{ transform: "translateY(12px) scale(0.94)", opacity: 0.55 }}
+              >
+                {cards[1].photos[0] ? (
+                  <img src={cards[1].photos[0]} alt="" draggable={false} className="size-full object-cover" />
+                ) : (
+                  <div className="size-full" style={{ background: "linear-gradient(#37205f,#190d2e)" }} />
+                )}
+              </div>
+            ) : (
+              <div className="absolute inset-x-3.5 top-3.5 -bottom-2 rounded-card bg-glass" aria-hidden="true" />
+            )}
+            <SwipeCard key={top.id} card={top} onDecide={decide} onStale={() => refill(college, [], true)} flyRef={fly} behindRef={behind} />
           </div>
           <div className="flex items-center justify-center gap-[18px] pt-1">
             <button type="button" aria-label={`Pass on ${top.nickname}`} onClick={() => choose(false)} className="btn size-[60px] rounded-full p-0">
               {ic(CROSS)}
             </button>
             <button type="button" aria-label={`Like ${top.nickname}`} onClick={() => choose(true)} className="btn-main size-[74px] rounded-full p-0">
-              {ic(HEART)}
+              <span key={pops} className={pops ? "heart-pop" : ""}>
+                {ic(HEART)}
+              </span>
             </button>
             <button type="button" aria-label={`Report ${top.nickname}`} onClick={() => setReporting(top)} className="btn size-[60px] rounded-full p-0">
               {ic(FLAG)}
@@ -160,35 +186,39 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
 
       {match && (
         <Sheet onClose={() => setMatch(null)} labelledBy="match-h" className="items-center overflow-hidden text-center">
-          {/* A glowing halo, the photo with a heart badge, and hearts bursting out. */}
-          <div className="relative mt-2 grid size-36 place-items-center">
-            <span aria-hidden="true" className="match-glow absolute inset-0 rounded-full opacity-90 blur-2xl" style={{ background: "var(--grad)" }} />
+          {/* Both cards slide in and meet, light blooms where they touch, hearts
+              burst out and the logo draws itself; then the words and buttons rise. */}
+          <div className="relative mt-3 flex h-48 w-full items-center justify-center">
+            <span
+              aria-hidden="true"
+              className="light-burst absolute size-56 rounded-full"
+              style={{ background: "radial-gradient(circle, rgb(255 255 255 / 0.55), rgb(182 108 255 / 0.25) 40%, transparent 70%)" }}
+            />
             <span aria-hidden="true" className="burst absolute inset-0 grid place-items-center">
               {BURST.map(([x, y, r, d], i) => (
-                <i key={i} className="absolute text-coral not-italic" style={{ "--x": `${x}px`, "--y": `${y}px`, "--r": `${r}deg`, "--d": `${d}ms` } as React.CSSProperties}>
+                <i key={i} className="absolute text-coral not-italic" style={{ "--x": `${x}px`, "--y": `${y}px`, "--r": `${r}deg`, "--d": `${d + 450}ms` } as React.CSSProperties}>
                   {ic(HEART, "size-5 fill-current")}
                 </i>
               ))}
             </span>
-            {match.photo ? (
-              <img src={match.photo} alt="" className="match-pop relative size-32 rounded-full object-cover ring-4 ring-white/80" />
-            ) : (
-              <span className="match-pop disp relative grid size-32 place-items-center rounded-full text-5xl text-plum ring-4 ring-white/80" style={{ background: "var(--grad)" }}>
-                {match.name.slice(0, 1).toUpperCase()}
+            <MatchCard person={match.me} className="match-left translate-x-3 -rotate-8" />
+            <MatchCard person={match.them} className="match-right -translate-x-3 rotate-8" />
+            <span className="match-pop glass absolute -bottom-2 grid size-16 place-items-center rounded-full" style={{ "--d": "380ms" } as React.CSSProperties}>
+              <span style={{ "--d": "520ms" } as React.CSSProperties} className="contents">
+                <Logo size={40} draw />
               </span>
-            )}
-            <span className="match-pop absolute right-1 bottom-1 grid size-11 place-items-center rounded-full text-white shadow-[var(--glow-primary)]" style={{ background: "var(--grad-primary)" }} aria-hidden="true">
-              {ic(HEART, "size-5 fill-current")}
             </span>
           </div>
-          <h2 id="match-h" className="match-pop text-[38px]">
+          <h2 id="match-h" className="match-pop mt-3 text-[38px]" style={{ "--d": "700ms" } as React.CSSProperties}>
             It&apos;s a <span className="grad-text">match</span>
           </h2>
-          <p className="text-mute">You and {match.name} like each other. Either of you can say hi first.</p>
-          <Link href="/chats" className="btn-main w-full">
+          <p className="rise text-mute" style={{ "--d": "850ms" } as React.CSSProperties}>
+            You and {match.them.name} like each other. Either of you can say hi first.
+          </p>
+          <Link href="/chats" className="rise btn-main w-full" style={{ "--d": "1000ms" } as React.CSSProperties}>
             Say hi
           </Link>
-          <button type="button" className="btn-ghost w-full" onClick={() => setMatch(null)} autoFocus>
+          <button type="button" className="rise btn-ghost w-full" style={{ "--d": "1080ms" } as React.CSSProperties} onClick={() => setMatch(null)} autoFocus>
             Keep swiping
           </button>
         </Sheet>
@@ -203,16 +233,33 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
   );
 }
 
+/** One of the two cards in the match moment: a photo, or the first letter. */
+function MatchCard({ person, className }: { person: Person; className: string }) {
+  return (
+    <span className={`relative h-[150px] w-[112px] flex-none overflow-hidden rounded-[22px] shadow-[0_18px_40px_rgb(0_0_0/0.5)] ring-2 ring-white/75 ${className}`}>
+      {person.photo ? (
+        <img src={person.photo} alt="" className="size-full object-cover" />
+      ) : (
+        <span className="disp grid size-full place-items-center text-5xl text-plum" style={{ background: "var(--grad)" }}>
+          {person.name.slice(0, 1).toUpperCase()}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function SwipeCard({
   card,
   onDecide,
   onStale,
   flyRef,
+  behindRef,
 }: {
   card: DeckCard;
   onDecide: (like: boolean) => void;
   onStale: () => void;
   flyRef: { current: ((like: boolean) => void) | null };
+  behindRef: { current: HTMLDivElement | null };
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const like = useRef<HTMLSpanElement>(null);
@@ -227,7 +274,7 @@ function SwipeCard({
     const el = ref.current;
     if (!el) return;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.style.transition = spring && !reduce ? "transform .35s cubic-bezier(.2,1.4,.4,1)" : "none";
+    el.style.transition = spring && !reduce ? "transform var(--dur-slow) var(--ease-spring)" : "none";
     // Tilts in 3D towards the side it's dragged, catching the light as it turns.
     el.style.transform = x ? `perspective(900px) translateX(${x}px) rotate(${x / 20}deg) rotateY(${Math.max(-14, Math.min(14, x / 12))}deg)` : "";
     if (shine.current) {
@@ -238,6 +285,15 @@ function SwipeCard({
     el.style.willChange = spring ? "" : "transform";
     if (like.current) like.current.style.opacity = String(Math.max(0, x / SWIPE_AT));
     if (pass.current) pass.current.style.opacity = String(Math.max(0, -x / SWIPE_AT));
+    lift(Math.min(Math.abs(x) / SWIPE_AT, 1), spring && !reduce);
+  };
+  // The card behind grows towards full size as this one is dragged away (0 to 1).
+  const lift = (p: number, spring: boolean) => {
+    const b = behindRef.current;
+    if (!b) return;
+    b.style.transition = spring ? "transform var(--dur-slow) var(--ease-spring), opacity var(--dur-slow) ease-out" : "none";
+    b.style.transform = `translateY(${12 * (1 - p)}px) scale(${0.94 + 0.06 * p})`;
+    b.style.opacity = String(0.55 + 0.45 * p);
   };
 
   // Throw the card off the side it was swiped to, then decide (transform and opacity only).
@@ -248,9 +304,10 @@ function SwipeCard({
     const el = ref.current;
     if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return onDecide(like);
     const x = (like ? 1 : -1) * window.innerWidth * 1.2;
-    el.style.transition = "transform .28s cubic-bezier(.4,0,.7,.2), opacity .28s ease-in";
+    el.style.transition = "transform var(--dur-base) var(--ease-leave), opacity var(--dur-base) ease-in";
     el.style.transform = `translateX(${x}px) rotate(${x / 18}deg)`;
     el.style.opacity = "0";
+    lift(1, true);
     setTimeout(() => onDecide(like), 230);
   };
   useEffect(() => {
@@ -273,7 +330,7 @@ function SwipeCard({
       data-no-tab-swipe
       onKeyDown={onKey}
       aria-label={`${card.nickname}, ${card.age}. Left arrow passes, right arrow likes.`}
-      className="absolute inset-0 cursor-grab touch-none overflow-hidden rounded-card bg-card shadow-[0_24px_60px_rgb(0_0_0/0.55),inset_0_1px_0_0_rgb(255_255_255/0.22)] ring-1 ring-white/12 select-none focus-visible:outline-2"
+      className="card-rise absolute inset-0 cursor-grab touch-none overflow-hidden rounded-card bg-card shadow-[0_24px_60px_rgb(0_0_0/0.55),inset_0_1px_0_0_rgb(255_255_255/0.22)] ring-1 ring-white/12 select-none focus-visible:outline-2"
       onPointerDown={(e) => {
         start.current = e.clientX;
         moveTo(0, false);
