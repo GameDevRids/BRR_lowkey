@@ -64,11 +64,18 @@ export function Play({ state, name }: { state: GameState; name: string }) {
   );
 }
 
+/** Waiting for the other person. The ring empties until the next automatic check (every 4 seconds). */
 const Waiting = ({ name }: { name: string }) => (
-  <p className="box text-mute" aria-live="polite">
+  <p className="box flex-row items-center text-mute" aria-live="polite">
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="countdown size-6 flex-none -rotate-90 fill-none stroke-[3]">
+      <circle cx="12" cy="12" r="9" className="stroke-white/12" />
+      <circle cx="12" cy="12" r="9" pathLength={1} className="stroke-[#8b7cf6] [stroke-linecap:round]" />
+    </svg>
     Waiting for {name}… this updates by itself.
   </p>
 );
+/** Staggers the flip of each revealed answer. */
+const flip = (i: number) => ({ "--d": `${i * 120}ms` }) as React.CSSProperties;
 
 function ThisOrThat({ state, name, pending, onSubmit }: { state: GameState; name: string; pending: boolean; onSubmit: (a: number[]) => void }) {
   const [picks, setPicks] = useState<(number | undefined)[]>(() => state.prompts.map(() => undefined));
@@ -116,7 +123,7 @@ function ThisOrThat({ state, name, pending, onSubmit }: { state: GameState; name
       </p>
       <ul className="flex flex-col gap-2">
         {state.prompts.map((pair, i) => (
-          <li key={i} className="surface flex items-center justify-between gap-3 rounded-box px-4 py-3">
+          <li key={i} style={flip(i)} className="flip-in surface flex items-center justify-between gap-3 rounded-box px-4 py-3">
             <span>
               You: <b>{pair[mine[i]]}</b>
             </span>
@@ -199,7 +206,7 @@ function TwoTruths({
       <p className="text-xl font-semibold">{right ? "You spotted the lie!" : "Fooled you."}</p>
       <ul className="flex flex-col gap-2">
         {theirs.statements.map((s, i) => (
-          <li key={i} className={`surface rounded-box px-4 py-3 ${i === theirs.lie ? "border-coral!" : ""}`}>
+          <li key={i} style={flip(i)} className={`flip-in surface rounded-box px-4 py-3 ${i === theirs.lie ? "border-coral!" : ""}`}>
             {s} {i === theirs.lie ? <b className="text-coral"> · the lie</b> : null}
           </li>
         ))}

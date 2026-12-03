@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { CallProvider } from "@/components/call-provider";
 import { DeviceClass } from "@/components/device-class";
 import { Dock } from "@/components/dock";
+import { Intro } from "@/components/intro";
 import { ServiceWorkerRegister } from "@/components/sw-register";
 import { testSignupUntil } from "@/lib/test-signup";
 import "./globals.css";
@@ -44,9 +46,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   // Every page renders per request, so each gets a fresh CSP nonce (see src/proxy.ts)
   // and nothing private is ever prerendered.
   await connection();
+  const introSeen = (await cookies()).has("lk-intro");
   return (
     <html lang="en" className={`${inter.variable} antialiased`}>
       <body>
+        {/* The logo intro, once per browser session (Intro sets the cookie). */}
+        {introSeen ? null : <Intro />}
         <CallProvider>
           <div className="app-frame">
             {/* The page the dock's tab swipe moves. pan-y keeps vertical scrolling and pinch zoom native. */}

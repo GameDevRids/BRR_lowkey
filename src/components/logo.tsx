@@ -17,7 +17,7 @@ import {
  * Decorative by default (the wordmark beside it says "lowkey"); pass `label`
  * when it stands alone.
  */
-export function Logo({ size = 28, label, glow = true }: { size?: number; label?: string; glow?: boolean }) {
+export function Logo({ size = 28, label, glow = true, draw = false }: { size?: number; label?: string; glow?: boolean; draw?: boolean }) {
   const id = useId();
   // Favicon sizes only: on screen even a 30 px mark has 60-90 real pixels on phones.
   const small = size <= 24;
@@ -30,7 +30,7 @@ export function Logo({ size = 28, label, glow = true }: { size?: number; label?:
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
-      className="flex-none overflow-visible"
+      className={`flex-none overflow-visible ${draw ? "logo-draw" : ""}`}
       // The button glow (0 8px 28px violet at 35%), scaled to the mark's size.
       style={glow ? { filter: `drop-shadow(0 ${size * 0.08}px ${size * 0.22}px rgb(182 108 255 / 0.35))` } : undefined}
     >
@@ -51,14 +51,14 @@ export function Logo({ size = 28, label, glow = true }: { size?: number; label?:
       >
         {small ? (
           <>
-            <path d={LOGO_SMALL_OUTLINE} fill={paint} fillOpacity={0.16} />
-            <path d={LOGO_SMALL_CLEFT} />
-            <path d={LOGO_SMALL_TAIL} />
+            <path pathLength={draw ? 1 : undefined} d={LOGO_SMALL_OUTLINE} fill={paint} fillOpacity={0.16} />
+            <path pathLength={draw ? 1 : undefined} d={LOGO_SMALL_CLEFT} />
+            <path pathLength={draw ? 1 : undefined} d={LOGO_SMALL_TAIL} />
           </>
         ) : (
           <>
-            <path d={LOGO_LOOP} fill={paint} fillOpacity={0.16} />
-            <path d={LOGO_TAIL} />
+            <path pathLength={draw ? 1 : undefined} d={LOGO_LOOP} fill={paint} fillOpacity={0.16} />
+            <path pathLength={draw ? 1 : undefined} d={LOGO_TAIL} />
           </>
         )}
       </g>

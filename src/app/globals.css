@@ -30,7 +30,15 @@
   --grad-danger: linear-gradient(135deg, #e11d48, #be123c);
   --grad-success: linear-gradient(135deg, #047857, #065f46);
   --glow-primary: 0 10px 28px rgb(99 102 241 / 0.42);
-  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Motion tokens: every animation and transition uses these (CSS and the
+     inline styles JS writes), so the app moves with one rhythm. */
+  --dur-fast: 160ms; /* presses, icon swaps */
+  --dur-base: 260ms; /* small things entering: bubbles, toasts, tabs */
+  --dur-slow: 360ms; /* pages, sheets, cards springing back */
+  --dur-hero: 600ms; /* the match moment, the intro */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* a little overshoot */
+  --ease-soft: cubic-bezier(0.32, 0.72, 0, 1); /* fast start, soft landing */
+  --ease-leave: cubic-bezier(0.4, 0, 0.7, 0.2); /* leaving the screen */
   color-scheme: dark;
 }
 
@@ -173,7 +181,7 @@ body {
 }
 /* Press feedback: a quick spring down and back (transform only). */
 @utility press {
-  @apply transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-[0.94] active:duration-75 motion-reduce:transition-none;
+  @apply transition-transform duration-(--dur-base) ease-(--ease-spring) active:scale-[0.94] active:duration-75 motion-reduce:transition-none;
 }
 /* Buttons look like glass but never blur what's behind them. */
 /*
@@ -283,7 +291,7 @@ body {
     box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
     transform-origin: left center;
     transition:
-      translate 0.35s var(--spring),
+      translate var(--dur-slow) var(--ease-spring),
       scale 0.2s;
   }
   &:active::before {
@@ -413,16 +421,16 @@ html.lite .app-frame::after {
 @media (prefers-reduced-motion: no-preference) {
   /* Page transitions: forward slides in from the right, back from the left. */
   ::view-transition-old(.nav-forward) {
-    animation: 160ms ease-in both vt-fade reverse, 360ms cubic-bezier(0.32, 0.72, 0, 1) both vt-out-left;
+    animation: var(--dur-fast) ease-in both vt-fade reverse, var(--dur-slow) var(--ease-soft) both vt-out-left;
   }
   ::view-transition-new(.nav-forward) {
-    animation: 220ms ease-out 80ms both vt-fade, 360ms cubic-bezier(0.32, 0.72, 0, 1) both vt-in-right;
+    animation: var(--dur-base) ease-out 80ms both vt-fade, var(--dur-slow) var(--ease-soft) both vt-in-right;
   }
   ::view-transition-old(.nav-back) {
-    animation: 160ms ease-in both vt-fade reverse, 360ms cubic-bezier(0.32, 0.72, 0, 1) both vt-out-right;
+    animation: var(--dur-fast) ease-in both vt-fade reverse, var(--dur-slow) var(--ease-soft) both vt-out-right;
   }
   ::view-transition-new(.nav-back) {
-    animation: 220ms ease-out 80ms both vt-fade, 360ms cubic-bezier(0.32, 0.72, 0, 1) both vt-in-left;
+    animation: var(--dur-base) ease-out 80ms both vt-fade, var(--dur-slow) var(--ease-soft) both vt-in-left;
   }
   @keyframes vt-fade {
     from {
@@ -452,10 +460,10 @@ html.lite .app-frame::after {
 
   /* After a tab swipe, the new tab slides in from the side the finger moved towards. */
   html[data-tab-enter="from-right"] #tab-page {
-    animation: tab-in-right 260ms cubic-bezier(0.32, 0.72, 0, 1) both;
+    animation: tab-in-right var(--dur-base) var(--ease-soft) both;
   }
   html[data-tab-enter="from-left"] #tab-page {
-    animation: tab-in-left 260ms cubic-bezier(0.32, 0.72, 0, 1) both;
+    animation: tab-in-left var(--dur-base) var(--ease-soft) both;
   }
   @keyframes tab-in-right {
     from {
@@ -472,7 +480,7 @@ html.lite .app-frame::after {
 
   /* A new message rises into place. */
   .msg-in {
-    animation: msg-in 280ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+    animation: msg-in var(--dur-base) var(--ease-spring) both;
   }
   @keyframes msg-in {
     from {
@@ -482,7 +490,7 @@ html.lite .app-frame::after {
   }
   /* The match sheet's title pops. */
   .match-pop {
-    animation: match-pop 520ms cubic-bezier(0.34, 1.6, 0.64, 1) 120ms both;
+    animation: match-pop var(--dur-hero) var(--ease-spring) var(--d, 120ms) both;
   }
   @keyframes match-pop {
     from {
@@ -490,13 +498,18 @@ html.lite .app-frame::after {
       transform: scale(0.7) rotate(-4deg);
     }
   }
-  /* Skeleton shimmer. */
-  .skeleton {
-    animation: skeleton 1.4s ease-in-out infinite;
+  /* Skeleton shimmer: a soft band of light sweeps across (transform only). */
+  .skeleton-block::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.08) 50%, transparent 70%);
+    transform: translateX(-100%);
+    animation: shimmer 1.6s var(--ease-soft) infinite;
   }
-  @keyframes skeleton {
-    50% {
-      opacity: 0.45;
+  @keyframes shimmer {
+    to {
+      transform: translateX(100%);
     }
   }
 }
@@ -533,7 +546,7 @@ html.lite .app-frame::after {
 @media (prefers-reduced-motion: no-preference) {
   /* An icon swapping in (mic to send): a quick spin-and-grow. */
   .icon-pop {
-    animation: icon-pop 260ms var(--spring) both;
+    animation: icon-pop var(--dur-base) var(--ease-spring) both;
   }
   @keyframes icon-pop {
     from {
@@ -542,7 +555,7 @@ html.lite .app-frame::after {
     }
   }
   .toast {
-    animation: toast-in 380ms var(--spring) both;
+    animation: toast-in var(--dur-slow) var(--ease-spring) both;
   }
   @keyframes toast-in {
     from {
@@ -552,7 +565,7 @@ html.lite .app-frame::after {
   }
   /* The match moment: hearts burst out from the middle and float away. */
   .burst > i {
-    animation: burst 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) var(--d, 0ms) both;
+    animation: burst 1.6s var(--ease-soft) var(--d, 0ms) both;
   }
   @keyframes burst {
     from {
@@ -574,7 +587,7 @@ html.lite .app-frame::after {
     }
   }
   .rise {
-    animation: msg-in 480ms var(--spring) var(--d, 0ms) both;
+    animation: msg-in var(--dur-slow) var(--ease-spring) var(--d, 0ms) both;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -583,16 +596,215 @@ html.lite .app-frame::after {
   }
 }
 @utility skeleton-block {
-  @apply rounded-box bg-white/[0.07];
+  @apply relative overflow-hidden rounded-box bg-white/[0.07];
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .sheet-up {
-    animation: sheet-up 0.35s cubic-bezier(0.2, 1.1, 0.4, 1);
+    animation: sheet-up var(--dur-slow) var(--ease-spring);
   }
   @keyframes sheet-up {
     from {
       translate: 0 100%;
     }
+  }
+}
+
+/* ---- Motion system additions ---- */
+@media (prefers-reduced-motion: no-preference) {
+  /* The match moment: two cards slide together from either side and tilt in. */
+  .match-left {
+    animation: match-left var(--dur-hero) var(--ease-spring) both;
+  }
+  .match-right {
+    animation: match-right var(--dur-hero) var(--ease-spring) 60ms both;
+  }
+  @keyframes match-left {
+    from {
+      opacity: 0;
+      transform: translateX(-160%) rotate(-24deg);
+    }
+  }
+  @keyframes match-right {
+    from {
+      opacity: 0;
+      transform: translateX(160%) rotate(24deg);
+    }
+  }
+  /* A soft light that blooms where they meet. */
+  .light-burst {
+    animation: light-burst 1.1s var(--ease-soft) 420ms both;
+  }
+  @keyframes light-burst {
+    from {
+      opacity: 0;
+      transform: scale(0.2);
+    }
+    35% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.8);
+    }
+  }
+  /* The next card waits a little smaller behind, then grows into place. */
+  .card-rise {
+    animation: card-rise var(--dur-slow) var(--ease-spring) backwards;
+  }
+  @keyframes card-rise {
+    from {
+      transform: translateY(12px) scale(0.94);
+    }
+  }
+}
+/* The logo draws itself: each path's stroke runs from start to end (pathLength
+   is 1), then the faint fill fades in. A tiny SVG, so painting it is cheap. */
+.logo-draw path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .logo-draw path {
+    animation: logo-draw 1.1s var(--ease-soft) var(--d, 0ms) both;
+  }
+  .logo-draw path + path {
+    animation-delay: calc(var(--d, 0ms) + 700ms);
+    animation-duration: 0.5s;
+  }
+  @keyframes logo-draw {
+    from {
+      stroke-dashoffset: 1;
+      fill-opacity: 0;
+    }
+    70% {
+      fill-opacity: 0;
+    }
+  }
+}
+/* Reduced motion: nothing slides, bounces or spins; things just fade in calmly. */
+@media (prefers-reduced-motion: reduce) {
+  .msg-in,
+  .match-pop,
+  .match-left,
+  .match-right,
+  .rise,
+  .toast,
+  .icon-pop,
+  .sheet-up,
+  .card-rise {
+    animation: calm-fade var(--dur-slow) ease-out both;
+  }
+  @keyframes calm-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Game reveals: each answer card flips over into view, one after another. */
+  .flip-in {
+    animation: flip-in var(--dur-hero) var(--ease-spring) var(--d, 0ms) backwards;
+  }
+  @keyframes flip-in {
+    from {
+      opacity: 0;
+      transform: perspective(700px) rotateY(-100deg);
+    }
+  }
+  /* Typing: three dots bob in turn. */
+  .typing > i {
+    animation: typing 1.1s ease-in-out infinite;
+  }
+  .typing > i:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .typing > i:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+  @keyframes typing {
+    30% {
+      transform: translateY(-4px);
+      opacity: 1;
+    }
+  }
+  /* Send: the arrow flies off up-right and a new one pops in. */
+  .send-fly {
+    animation: send-fly var(--dur-slow) var(--ease-soft);
+  }
+  @keyframes send-fly {
+    45% {
+      transform: translate(18px, -18px) scale(0.6);
+      opacity: 0;
+    }
+    46% {
+      transform: translate(-10px, 10px) scale(0.6);
+      opacity: 0;
+    }
+  }
+  /* Recording: a ring pulses out from the stop button. */
+  .record-ring {
+    animation: record-ring 1.2s var(--ease-soft) infinite;
+  }
+  @keyframes record-ring {
+    from {
+      transform: scale(1);
+      opacity: 0.7;
+    }
+    to {
+      transform: scale(1.6);
+      opacity: 0;
+    }
+  }
+  /* Like: the heart pops. */
+  .heart-pop {
+    animation: heart-pop var(--dur-slow) var(--ease-spring);
+  }
+  @keyframes heart-pop {
+    40% {
+      transform: scale(1.4);
+    }
+  }
+}
+/* Waiting in a game: a ring that empties until the next automatic check.
+   pathLength is 1, so the dash runs the whole circle. */
+.countdown circle + circle {
+  stroke-dasharray: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .countdown circle + circle {
+    animation: countdown 4s linear infinite;
+  }
+}
+@keyframes countdown {
+  to {
+    stroke-dashoffset: 1;
+  }
+}
+/* Typing dots rest dim (and stay still for reduced motion). */
+.typing > i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
+}
+
+/* First open (once per session): the logo draws itself, then the cover fades.
+   Pure CSS, so it always clears even if scripts fail. */
+.intro {
+  animation: intro-out 0.5s ease-in 1.5s forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro {
+    animation-delay: 0.4s;
+  }
+}
+@keyframes intro-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
   }
 }
