@@ -210,7 +210,7 @@ export function Dock() {
   return (
     <nav
       aria-label="Main"
-      className="glass sticky bottom-[max(16px,env(safe-area-inset-bottom))] z-20 mx-4 mb-[max(16px,env(safe-area-inset-bottom))] touch-none rounded-full p-1.5 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.22),0_10px_30px_rgb(0_0_0/0.45)]"
+      className="dock glass fixed inset-x-0 bottom-[max(16px,env(safe-area-inset-bottom))] z-20 mx-auto h-(--dock-h) w-[calc(min(100%,430px)-32px)] touch-none rounded-full p-1.5 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.22),0_10px_30px_rgb(0_0_0/0.45)]"
       // Press and drag the pill along the dock; letting go glides to the nearest tab.
       onPointerDown={(e) => {
         const pillRect = pill.current?.getBoundingClientRect();
@@ -251,7 +251,7 @@ export function Dock() {
         }
       }}
     >
-      <div className="relative flex">
+      <div className="relative flex h-full">
         {/* The liquid glass pill behind the active tab. */}
         <span
           ref={pill}
