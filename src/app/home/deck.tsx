@@ -106,7 +106,7 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3.5">
+    <div className="deck-fit flex min-h-0 flex-1 flex-col gap-3.5">
       <div className="-mx-4 flex flex-none gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none]" role="group" aria-label="Filter by college">
         {[{ id: null as number | null, short_name: "All three colleges" }, ...colleges].map((c) => (
           <button
@@ -123,7 +123,7 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
 
       {top ? (
         <>
-          <div className="relative min-h-[400px] flex-1">
+          <div className="relative min-h-[220px] flex-1">
             {cards[1] ? (
               // Keyed, so each new card behind starts from the resting position.
               <div
@@ -159,7 +159,7 @@ export function Deck({ initial, colleges }: { initial: DeckCard[]; colleges: Col
           </div>
         </>
       ) : loading ? (
-        <div className="skeleton skeleton-block min-h-[400px] flex-1 rounded-card" role="status" aria-label="Finding people" />
+        <div className="skeleton skeleton-block min-h-[220px] flex-1 rounded-card" role="status" aria-label="Finding people" />
       ) : exhausted ? (
         <div className="box rise items-center py-8 text-center">
           <span className="grid size-16 place-items-center rounded-full text-white shadow-[var(--glow-primary)]" style={{ background: "var(--grad-primary)" }}>

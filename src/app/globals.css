@@ -39,6 +39,9 @@
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* a little overshoot */
   --ease-soft: cubic-bezier(0.32, 0.72, 0, 1); /* fast start, soft landing */
   --ease-leave: cubic-bezier(0.4, 0, 0.7, 0.2); /* leaving the screen */
+  /* The floating dock, and the room tab pages leave for it at the bottom. */
+  --dock-h: 68px;
+  --dock-space: calc(var(--dock-h) + max(16px, env(safe-area-inset-bottom)));
   color-scheme: dark;
 }
 
@@ -80,6 +83,16 @@ body {
    indigo, violet and a hint of teal light that drift and slowly breathe, with
    a gentle vignette for depth. Transform and opacity only (GPU-composited);
    still for reduced motion and on weak devices. */
+/* Tab pages end above the fixed dock, so nothing runs under it. */
+.app-frame:has(> .dock) > #tab-page {
+  padding-bottom: var(--dock-space);
+}
+/* Swipe fits one screen (dvh follows the mobile browser bar); the card takes what is left. */
+#tab-page:has(.deck-fit) {
+  flex: none;
+  height: 100dvh;
+}
+
 @utility app-frame {
   width: 100%;
   max-width: 430px;
@@ -792,7 +805,7 @@ html.lite .app-frame::after {
   opacity: 0.45;
 }
 
-/* First open (once per session): the logo draws itself, then the cover fades.
+/* Cold open: the logo draws itself, then the cover fades (reduced motion: a still logo and a quick fade).
    Pure CSS, so it always clears even if scripts fail. */
 .intro {
   animation: intro-out 0.5s ease-in 1.5s forwards;
